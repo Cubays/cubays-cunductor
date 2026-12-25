@@ -1,0 +1,5 @@
+file(GLOB sources CONFIGURE_DEPENDS src/*.cpp src/steps/*.cpp)
+file(GLOB tests CONFIGURE_DEPENDS RELATIVE ${CMAKE_CURRENT_LIST_DIR} tests/*_test.cpp)
+cunductor_piece(requests SOURCES ${sources} LINK cunductor_words cunductor_wire cunductor_host cunductor_edit cunductor_presets cunductor-panel bcrypt TEST ${tests} tests/marks.cpp)
+add_custom_command(TARGET cunductor-requests-test POST_BUILD COMMAND cunductor-requests-test --marks COMMENT "Looking for texts that are not in his language")
+target_link_libraries(cunductor-requests-test PRIVATE cunductor-host-fake cunductor-presets-made)

@@ -1,0 +1,55 @@
+{
+  "id": "cunductor",
+  "name": "Cunductor",
+  "version": "0.7.0",
+  "minCubays": "1.3.0-pre.11",
+  "author": "Cubays",
+  "repo": "Cubays/cubays-cunductor",
+  "description": {
+    "en": "Lets AI clients on this computer read and change the open project, through a local MCP server.",
+    "zh": "让本机上的 AI 工具通过本地 MCP 服务器读取和修改打开的工程。"
+  },
+  "cubase": [],
+  "dll": "cunductor.dll",
+  "zones": ["right"],
+  "defaultZone": "right",
+  "settings": [
+    {
+      "key": "shareWithAi",
+      "type": "bool",
+      "label": { "en": "Share with AI clients", "zh": "与 AI 工具共享" },
+      "hint": {
+        "en": "Off: AI clients see nothing of the project.",
+        "zh": "关闭后，AI 工具看不到工程的任何内容。"
+      },
+      "default": true
+    },
+    {
+      "key": "mode",
+      "type": "choice",
+      "label": { "en": "Changes by AI clients", "zh": "AI 工具的改动" },
+      "hint": {
+        "en": "Read only: changes only in rounds you allow. Go ahead: changes run at once.",
+        "zh": "只读：放行一轮后才能改动。直接放行：改动立即执行。"
+      },
+      "default": "read_only",
+      "options": [
+        { "value": "read_only", "label": { "en": "Read only", "zh": "只读" } },
+        { "value": "go_ahead", "label": { "en": "Go ahead", "zh": "直接放行" } }
+      ]
+    },
+    {
+      "key": "marks",
+      "type": "bool",
+      "label": { "en": "Highlight changes by AI clients", "zh": "突出显示 AI 工具的改动" },
+      "default": true
+    },
+    {
+      "key": "watchMyChanges",
+      "type": "bool",
+      "label": { "en": "Watch my changes", "zh": "留意我的改动" },
+      "default": true
+    }
+  ],
+  "commands": [ { "id": "show", "label": { "en": "Show Cunductor", "zh": "显示 Cunductor" } } ]
+}

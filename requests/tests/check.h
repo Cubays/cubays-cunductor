@@ -1,0 +1,76 @@
+#pragma once
+#include <cstdio>
+
+extern int checks, failures;
+extern bool marksOnly;
+#define CHECK(x) (++checks, (x) ? 0 : (++failures, marksOnly ? 0 : printf("FAILED %s:%d  %s\n", __FILE__, __LINE__, #x)))
+
+void deskTests();
+void changesTests();
+void deskBackTests();
+void deskEdgeTests();
+void deskPanelTests();
+void roundsTests();
+void gateTests();
+void historyTests();
+void roundBackTests();
+void putBackUndoneTests();
+void agreedTests();
+void everythingTests();
+void underCurveTests();
+void trackCreateTests();
+void trackKindsTests();
+void partCreateTests();
+void notesWriteTests();
+void notesChangeTests();
+void reworkTests();
+void stillOursTests();
+void putBackLateTests();
+void backAgainTests();
+void mixSetTests();
+void instrumentSetTests();
+void stripStepsTests();
+void samplerStepTests();
+void sideChainTests();
+void modulatorTests();
+void quickControlTests();
+void channelCopyTests();
+void soundSetTests();
+void insertTests();
+void sendSetTests();
+void outputSetTests();
+void insertMoveTests();
+void moveOutputTests();
+void midiOutTests();
+void showTests();
+void findTests();
+void commandTests();
+void songTaskTests();
+void hisThingsTests();
+void otherProjectTests();
+void readingTests();
+void playTests();
+void listenTests();
+void songStepTests();
+void songPlanTests();
+void songGlobalTests();
+void songReadTests();
+void audioStepTests();
+void audioTempoTests();
+void audioClipTests();
+void audioCurveTests();
+void audioProcessTests();
+void piecesStepTests();
+void audioFileTests();
+void expressionStepTests();
+void curveMathTests();
+void curveTests();
+void curveChangeTests();
+void edgeTests();
+void movedValuesTests();
+void passedTests();
+void passedAfterTests();
+void languageTests();
+void pointingTests();
+void framedTests();
+void everyKindIsFramed();       // after all the others: of the steps they have taken

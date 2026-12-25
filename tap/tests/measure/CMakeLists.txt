@@ -1,0 +1,5 @@
+add_executable(measure_tests measure_tests.cpp)
+target_include_directories(measure_tests PRIVATE ../common)
+target_link_libraries(measure_tests PRIVATE cunductor_measure)
+cunductor_tap_defaults(measure_tests)
+add_test(NAME measure COMMAND measure_tests)

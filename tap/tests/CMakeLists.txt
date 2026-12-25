@@ -1,0 +1,5 @@
+foreach(dir measure plugin reader cli)
+  if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/${dir}/CMakeLists.txt")
+    add_subdirectory(${dir})
+  endif()
+endforeach()

@@ -1,0 +1,12 @@
+Cunductor - third-party notices
+
+This repository contains the third-party files listed in third_party/README.md (names, versions, sources and
+licenses), each with its license text unchanged:
+
+  third_party/miniz/LICENSE
+
+miniz 11.3.2 (MIT, RAD Game Tools, Valve Software, Rich Geldreich and Tenacious Software; parts are in the public
+domain): third_party/miniz/, from https://github.com/richgel999/miniz, linked into cunductor.dll, which reads zlib
+streams in preset files with it. Its license is shipped next to the dll in licenses\ (miniz-LICENSE.txt).
+
+The mod's own code is under the license in LICENSE.
