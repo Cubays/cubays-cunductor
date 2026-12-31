@@ -111,8 +111,15 @@ struct Permission {
 struct PanelView {
     Mode mode = Mode::ReadOnly;
     Permission permission;
+    std::string workHint;               // optional; independent of the title in the history
+    bool showProgress = false;          // undo or a hold in Cubase
+    bool failed = false;
+    bool editing = false;               // also between tasks in the same round
+    int graceSeconds = 0;
+    std::string waitsFor;               // a client waits until he moves a control: of this plug-in or track; "" = none does
     std::vector<RoundLine> rounds;      // newest first
     std::optional<RoundPage> opened;    // instead of the list
+    std::optional<bool> audioCheck;     // active project only; true while waiting for a client
     bool marks = false;                 // things in the project window have a frame: under the list is the button that takes them away
     bool elsewhere = false;             // in the window of a project that is not the active one: there are no rounds to show
     bool operator==(const PanelView&) const = default;
@@ -121,12 +128,15 @@ struct PanelView {
 // They come from the UI queue, never from inside a call of the owner or of the panel's own drawing or mouse handling, so each
 // may call any function of Panel, or destroy it. The answer to every one is set().
 struct PanelCallbacks {
+    // Synchronous output only: publish the light on registration and transitions, including while hidden.
+    std::function<void(const char*, int)> light;
     std::function<void()> allow;                        // "Allow this round"
     std::function<void()> stop;                         // "Stop", or "End this round" when nothing runs
     std::function<void(Mode)> setMode;
     std::function<void(uint64_t round)> open;           // 0 = back to the list
     std::function<void(uint64_t round)> putBack;        // all of it
     std::function<void(uint64_t change)> openPlugin;
+    std::function<void()> audioCheck;
     std::function<void()> clearMarks;                   // "Clear highlights"
     std::function<void()> lost;                         // the core has closed the window, as with every project switch
     std::function<void()> seen;                         // the tab has come on the screen: set() is due

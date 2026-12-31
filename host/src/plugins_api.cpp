@@ -114,11 +114,6 @@ bool readState(CuDeviceId id, PluginState& out)
     return P->readState(standing(id), kMostState, take, &out, nullptr) == CU_PSTATE_OK;
 }
 
-int statePrint(CuDeviceId id, size_t most, CuPluginPrint& out)
-{
-    return CU_SVC_HAS_FN(CuPluginsApi, P, statePrint) ? P->statePrint(standing(id), most, &out) : (int)CU_PSTATE_FAILED;
-}
-
 int writeState(CuDeviceId id, const CuPluginStateView& state) { return P->writeState(standing(id), &state, nullptr, nullptr, nullptr); }
 
 int paramCount(CuDeviceId id)

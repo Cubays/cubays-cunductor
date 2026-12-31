@@ -70,7 +70,16 @@ bool TaskBook::undoRows(Entry& entry)
             if (unit.row && gone.count(unit.row))
                 for (size_t i : unit.steps)
                     if (isLost(e, i)) lost.insert({ e, i });
-                    else if (e->receipt.steps[i].inPlace()) e->receipt.steps[i].alsoGone = waits.empty() ? e->steps[i]->alsoGoes() : std::vector<Words>();
+                    else if (e->receipt.steps[i].inPlace()) {
+                        auto& also = e->receipt.steps[i].alsoGone;
+                        also.clear();
+                        if (!waits.empty()) continue;
+                        auto extra = e->steps[i]->alsoGoes();
+                        if (running_ != &entry) return true;
+                        // Native Undo would take later edits with it. Let startPutBack check each step and its dependencies.
+                        if (!his_ && !extra.empty()) return false;
+                        also = std::move(extra);
+                    }
     for (const auto& [e, i] : waits) {
         e->stood.resize(e->steps.size());
         if (!e->stood[i]) e->stood[i] = e->steps[i]->there() != false && !e->steps[i]->lost();

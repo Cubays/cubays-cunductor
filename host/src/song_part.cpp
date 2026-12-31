@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "cunductor/texts.h"
 #include "arrange_api.h"
 #include "internal.h"
 #include "part_numbers.h"
@@ -15,6 +16,13 @@ std::vector<uint64_t> known(const std::vector<CuArrPartId>& ids)
     std::vector<uint64_t> out;
     for (const CuArrPartId id : ids) out.push_back(knownPart(id));
     return out;
+}
+
+Outcome copied(int status)
+{
+    if (status != CU_ARR_WRONG_KIND) return outcome(status);
+    return { false, shorter("one of the two tracks counts in bars and the other in seconds (its time base), so the notes would move. Make an empty part there with part.create and write the notes into it with notes.write",
+                            say("the tracks have different time bases, bars and seconds")) };
 }
 
 } // namespace
@@ -108,7 +116,7 @@ Outcome changePart(uint64_t part, const PartChange& change)
 Outcome copyPart(uint64_t part, uint64_t track, double start, uint64_t& copy)
 {
     if (!CU_SVC_HAS_FN(CuArrangeApi, A, partCopy)) return { false, kOlderCore };
-    return outcome(A->partCopy(H, partNow(part), handle(track), start, &copy));
+    return copied(A->partCopy(H, partNow(part), handle(track), start, &copy));
 }
 
 Outcome cutPart(uint64_t part, double at, uint64_t& before, uint64_t& after)
@@ -125,12 +133,10 @@ Outcome glueParts(const std::vector<uint64_t>& parts, uint64_t& whole)
     return outcome(A->partsGlue(H, now.data(), (int)now.size(), &whole));
 }
 
-Outcome repeatPart(uint64_t part, double start, bool shared, uint64_t& copy)
+Outcome sharePart(uint64_t part, uint64_t track, double start, uint64_t& copy)
 {
-    if (!CU_SVC_HAS_FN(CuArrangeApi, A, partRepeat)) return { false, kOlderCore };
-    const std::optional<Part> from = readPart(part);
-    if (!from) return outcome(CU_ARR_GONE);
-    return outcome(A->partRepeat(H, partNow(part), 1, start - from->start, shared, &copy));
+    if (!CU_SVC_HAS_FN(CuArrangeApi, A, partCopyShared)) return { false, kOlderCore };
+    return copied(A->partCopyShared(H, partNow(part), handle(track), start, &copy));
 }
 
 Outcome addNotes(uint64_t part, std::vector<Note>& notes)

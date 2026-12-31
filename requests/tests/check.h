@@ -42,6 +42,7 @@ void outputSetTests();
 void insertMoveTests();
 void moveOutputTests();
 void midiOutTests();
+void metersTests();
 void showTests();
 void findTests();
 void commandTests();

@@ -61,7 +61,6 @@ ToolResult call(const Json& arguments, const Caller& caller)
     ContextMessage m;
     if (!fromJson(asked.result, m)) return ToolResult::error("failed", sentence("failed"));
     Json answer = contextAnswer(m, *asked.instance).set("mode", asked.result["mode"]);
-    if (asked.result.has("user_changed")) answer.set("user_changed", asked.result["user_changed"]);
     return { std::move(answer), false };
 }
 

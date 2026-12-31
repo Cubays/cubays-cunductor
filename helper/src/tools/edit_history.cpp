@@ -19,7 +19,7 @@ ToolResult call(const Json& arguments, const Caller& caller)
     request.args = without(arguments, "instance");
     const Asked asked = askChosen(arguments, request, caller.cancel);
     if (!asked.instance) return asked.refusal;
-    return { answerOf(asked, "Newest first. Without \"by\" the change is the user's own. \"undone\": Redo would do it again."), false };
+    return { answerOf(asked, "Newest first. \"by\": \"cunductor\" marks known Cunductor edits. Other rows have no confirmed author. \"undone\": Redo would do it again."), false };
 }
 
 } // namespace
@@ -28,7 +28,7 @@ extern const Tool editHistory;
 const Tool editHistory = {
     "cunductor_edit_history",
     "Cubase: the Edit History",
-    "Lists the rows of Cubase's Edit History, titles and times only: what the user did between your rounds. What a row changed is in cunductor_changes. Changes nothing.",
+    "Lists titles and times in Cubase's Edit History, including known Cunductor edits. Use cunductor_changes for recent edit details. Changes nothing.",
     Tool::Effect::Reads,
     schema,
     call,

@@ -28,8 +28,6 @@ void allTogether()
     Batched rig;        // the volume in between does not split them: they run at the place of the first
     std::vector all{ rig.in("track"), script("volume", { 0 }), rig.in("part", { 0 }), rig.in("notes", { 2 }) };
     CHECK(rig.propose(all).refusal == Refusal::None);
-    const Summary s = rig.get().shown;
-    CHECK(!s.steps[0].checkedInPart && s.steps[1].checkedInPart && !s.steps[2].checkedInPart && !s.steps[3].checkedInPart);
     CHECK(rig.apply() == Refusal::None && rig.get().state == State::Done);
     CHECK(rig.log == "check:track check:volume check:part check:notes "
                      "check:track open write:track check:part write:part check:notes write:notes [A task] read:track read:part read:notes "

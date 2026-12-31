@@ -41,7 +41,7 @@ inline float height(const Wrapped& w) { return kLineH * static_cast<float>(w.lin
 
 // What a click would do.
 struct Hit {
-    enum class On { Nothing, ReadOnly, GoAhead, Allow, Stop, Round, Back, Toggle, PutBack, OpenPlugin, ClearMarks };
+    enum class On { Nothing, ReadOnly, GoAhead, Allow, Stop, Round, Back, Toggle, PutBack, OpenPlugin, AudioCheck, ClearMarks };
     On on = On::Nothing;
     uint64_t id = 0;                // Round: the entry; Toggle, OpenPlugin: the change
     size_t row = 0;                 // OpenPlugin

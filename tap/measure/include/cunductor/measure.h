@@ -45,6 +45,10 @@ struct Band {
 };
 std::vector<Band> octaveBands(const View& v);     // 31.25 Hz to 16 kHz
 
+struct FrequencyRange { double low, high; };
+// Half-open Hz ranges, mean power in dBFS over exactly this slice, including its edges.
+std::vector<double> bandLevels(const View& v, const std::vector<FrequencyRange>& ranges);
+
 struct Onsets {
     std::vector<double> seconds;       // from the start of the buffer, typically within a few ms
     bool startsWithSound = false;      // sound is already there in the first milliseconds: it may have begun earlier

@@ -109,6 +109,7 @@ Json stepSchema()
         audioDelete,
         audioGlue,
         audioRender,
+        audioKeep,
         audioExport,
         controllersWrite,
         expressionWrite,

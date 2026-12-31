@@ -9,7 +9,6 @@
 
 #include "arrange_api.h"
 #include "cunductor/mixer.h"
-#include "cunductor/own_change.h"
 #include "cunductor/song_part.h"
 #include "cunductor/texts.h"
 #include "internal.h"
@@ -211,7 +210,6 @@ Outcome loadMap(const std::string& file, std::string& name)
 
 Outcome setMap(uint64_t track, const std::string& map)
 {
-    const OwnChange change({ .what = Own::What::ExpressionMap, .channel = channelOf(track) });
     return outcomeOf(E->mapSet(H, handle(track), map.empty() ? nullptr : map.c_str()));
 }
 

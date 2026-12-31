@@ -16,6 +16,8 @@ Json schemaWith(Json step)
     Json p = Json::object();
     p.set("key", Json::object().set("type", "string").set("description",
           "A name you make up for this task, new for each new task. Earlier chats used the plain ones: end it with a few random letters, for example \"softer-vocal-k7qx\". When a call brings no answer, send it again with the same key and the same content: it stays one task."));
+    p.set("hint", Json::object().set("type", "string").set("maxLength", 64).set("description",
+        "Optional short activity message in the user's language, shown only while this task runs. Omit for the default Working indicator. Does not change the history title."));
     p.set("title", Json::object().set("type", "string").set("description", "What the task does, in one short line the user reads in Cubase, in the user's language."));
     p.set("steps", Json::object().set("type", "array").set("description", "The changes, in the order in which they are made. 1 to 200; more go on in a second task. Leave \"title\" and \"steps\" out only when an earlier call with this key was refused as \"read_only\" and nothing in it is to change.").set("items", std::move(step)).set("minItems", 1).set("maxItems", 200));
     p.set("instance", instanceProperty());

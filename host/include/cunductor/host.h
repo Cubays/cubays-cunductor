@@ -25,10 +25,6 @@ bool sharingKnownOff();
 bool goesAhead();
 void setGoesAhead(bool on);
 void onModeChanged(void (*fn)());                   // on the Settings page
-// Whether what he changes himself is watched, announced to the clients and spared by a put back. On the Settings page, on until he
-// switches it off.
-bool watchesHim();
-void onWatchChanged(void (*fn)());
 // The key command that opens the panel.
 void onShowPanel(void (*fn)());
 
@@ -37,7 +33,6 @@ void learnLanguage();
 
 // Calls fn on the UI thread in about ms. One for the whole mod: a later call replaces the one before.
 void callLater(int ms, void (*fn)());
-void callIdle(int ms, void (*fn)());     // the same with a timer of its own, for what is read while nothing else is to be done
 void callHearing(int ms, void (*fn)());      // likewise, while a client waits for a control he moves
 
 // The active project: the same number for as long as it is open, also with another one active in between, and never given to

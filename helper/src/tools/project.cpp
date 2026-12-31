@@ -20,7 +20,7 @@ std::string projectText(const Json& r)
                     std::to_string(listed) + " tracks, folders counted.";
     if (const int64_t unseen = r["out_of_sight"].intOr(0)) s += " " + std::to_string(unseen) + " of them the user does not see now: hidden, or in a closed folder.";
     for (const Json& m : r["muted_with"].items())
-        s += " \"" + m["name"].str() + "\" is muted, and with it Cubase has muted " + std::to_string(m["tracks"].intOr(0)) + " of these tracks, which go into it: there \"mute\" is left out, and whether the user had muted one of them by itself cannot be told.";
+        s += " \"" + m["name"].str() + "\" shows mute along with " + std::to_string(m["tracks"].intOr(0)) + " of the listed tracks routed to it. Their \"mute\" field is omitted because this reading cannot distinguish a separate track mute.";
     for (const Json& o : r["muted_outputs"].items())
         s += " The output \"" + o.str() + "\" is muted in Cubase: nothing that goes to it is heard, nor listened to as the whole mix.";
     return s + (rest.empty() ? "" : rest + ".");

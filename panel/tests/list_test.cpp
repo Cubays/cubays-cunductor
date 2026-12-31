@@ -61,15 +61,21 @@ void testClear()
     v.rounds = rounds(40);
     for (float w : { kTabMinW, kMinW, kWindowW }) {
         const CuRect page{ 0, 90, w, 300 };
+        v.audioCheck.reset();
         v.marks = false;
         CHECK(makeList(v, page, widthFont).view.h == 300 && makeList(v, page, widthFont).clear.w == 0);
+        v.audioCheck = false;
+        const auto alone = makeList(v, page, widthFont);
+        CHECK(alone.audio.w > 0 && within(alone.audio, page) && apart(alone.audio, alone.view));
+        v.audioCheck = true;
         v.marks = true;
         const ListLayout l = makeList(v, page, widthFont);
+        CHECK(l.audio.w == alone.audio.w && within(l.audio, page) && apart(l.audio, l.clear) && apart(l.audio, l.view));
         CHECK(l.clear.w > 0 && within(l.clear, page) && apart(l.clear, l.view) && l.view.y == 90 && l.view.h > 200);
     }
     Content c;
     c.set(v);
-    CHECK(c.data().marks);
+    CHECK(c.data().marks && c.data().audioCheck == true);
 }
 
 }  // namespace

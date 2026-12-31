@@ -2,7 +2,7 @@
 
 #include <utility>
 
-#include "changes_lines.h"
+#include "changes_told.h"
 
 namespace cunductor::requests {
 namespace {
@@ -71,19 +71,17 @@ std::vector<uint64_t> CommandTrace::tracks() const
 
 Json CommandTrace::told() const
 {
-    Changes c;
+    std::vector<HistoryRows::Row> mixer, edit;
     for (auto r = mixer_.made.rbegin(); r != mixer_.made.rend(); ++r) {
         HistoryRows::Row row{ *r };
-        for (host::MixChange& m : host::mixChanges(r->row).value_or(std::vector<host::MixChange>())) row.moves.push_back({ std::move(m) });
-        c.mixer.push_back(std::move(row));
+        row.moves = host::mixChanges(r->row).value_or(std::vector<host::MixChange>());
+        mixer.push_back(std::move(row));
     }
-    for (auto r = edit_.made.rbegin(); r != edit_.made.rend(); ++r) c.edit.push_back({ *r, false, {}, host::editItems(r->row).value_or(std::vector<host::EditItem>()) });
-    const std::vector<Json> lines = changeLines(c, host::secondNow());
+    for (auto r = edit_.made.rbegin(); r != edit_.made.rend(); ++r) edit.push_back({ *r, false, {}, host::editItems(r->row).value_or(std::vector<host::EditItem>()) });
+    const int now = host::secondNow();
 
-    Json out = Json::object(), changed = Json::array();
-    for (size_t i = 0; i < lines.size() && i < kMostLines; ++i) changed.push(lines[i]);
-    if (!none()) out.set("changed", std::move(changed));
-    if (lines.size() > kMostLines) out.set("more", (int64_t)(lines.size() - kMostLines));
+    Json out = Json::object();
+    if (!none()) setChanges(out, "changed", tellChanges(changeLines(mixer, edit, now), now, kMostLines));
     if (Json undid = titlesOf(edit_.undone, mixer_.undone); !undid.items().empty()) out.set("undid", std::move(undid));
     if (Json redid = titlesOf(edit_.redone, mixer_.redone); !redid.items().empty()) out.set("redid", std::move(redid));
     if (!point_) out.set("entry", "not known: Cubase's histories could not be read");

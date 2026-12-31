@@ -5,7 +5,6 @@
 
 #include "arrange_api.h"
 #include "audio_api.h"
-#include "cunductor/own_change.h"
 #include "cunductor/texts.h"
 #include "internal.h"
 #include "part_numbers.h"
@@ -136,9 +135,8 @@ Outcome unprocess(const std::vector<uint64_t>& events, const std::vector<int>& w
 
 std::optional<Outcome> processesDone(uint64_t& row)
 {
-    OwnChange change({ .what = Own::What::Edit });
     const int status = E ? E->processState(H, &row) : CU_ARR_NO_EDIT;
-    if (status == CU_AUDIO_WORKING) return change.drop(), std::nullopt;
+    if (status == CU_AUDIO_WORKING) return std::nullopt;
     Outcome o = refused(status);
     o.later = false;                    // it has run
     if (status == CU_ARR_FAILED) o.why = say("Cubase did not finish the process");

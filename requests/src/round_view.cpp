@@ -33,18 +33,23 @@ bool didNotShow(const edit::StepRecord& s) { return isWritten(s) ? s.apply.resul
 
 Words totalsOf(const RoundState& s)
 {
-    std::vector<edit::Tally> all;
+    struct Tally {
+        edit::Action action;
+        Words noun;
+        int64_t count;
+    };
+    std::vector<Tally> all;                 // in order of first appearance
     for (const RoundTask& t : s.tasks)
         for (size_t i = 0; i < t.receipt->steps.size(); ++i) {
             const Result r = t.receipt->steps[i].apply.result;
             if (r != Result::Applied && r != Result::DifferentValue && r != Result::Partly && r != Result::Unknown) continue;
             const edit::Description& d = t.receipt->shown.steps[i].what;
-            const auto same = std::find_if(all.begin(), all.end(), [&](const edit::Tally& n) { return n.action == d.action && n.noun == d.noun; });
+            const auto same = std::find_if(all.begin(), all.end(), [&](const Tally& n) { return n.action == d.action && n.noun == d.noun; });
             if (same == all.end()) all.push_back({ d.action, d.noun, d.count });
             else same->count += d.count;
         }
     Words text;
-    for (const edit::Tally& n : all) {
+    for (const Tally& n : all) {
         const Words noun = nounFor(n.count, n.noun);
         const Words one = n.action == edit::Action::Create ? say("{0} new {1}", n.count, noun)
                         : n.action == edit::Action::Delete ? say("{0} {1} deleted", n.count, noun) : say("{0} {1} changed", n.count, noun);

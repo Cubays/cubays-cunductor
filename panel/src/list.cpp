@@ -26,10 +26,20 @@ const char* iconOf(RoundLine::Look l)
 ListLayout makeList(const PanelView& v, CuRect page, const MeasureFont& measure)
 {
     ListLayout l{ page };
-    if (!v.marks) return l;
-    const float bw = measure(own(texts::kClearMarks), CU_FONT_LABEL) + 24;
-    l.clear = { page.x + page.w - kMargin - bw, page.y + page.h - kMargin - kControlH, bw, kControlH };
-    l.view.h = std::max(0.f, l.clear.y - 8 - page.y);
+    if (!v.marks && !v.audioCheck) return l;
+    const float room = std::max(0.f, page.w - 2 * kMargin);
+    const auto width = [&](const Text& t) { return std::min(room, measure(own(t), CU_FONT_LABEL) + 24); };
+    float y = page.y + page.h - kMargin - kControlH;
+    if (v.marks) {
+        const float bw = width(texts::kClearMarks);
+        l.clear = { page.x + page.w - kMargin - bw, y, bw, kControlH };
+    }
+    if (v.audioCheck) {
+        const float bw = std::max(width(texts::kAudioCheck), width(texts::kAudioQueued));
+        if (v.marks && bw + kGap + l.clear.w > room) y -= kControlH + kGap;
+        if (y >= page.y) l.audio = { page.x + kMargin, y, bw, kControlH };
+    }
+    l.view.h = std::max(0.f, y - 8 - page.y);
     return l;
 }
 

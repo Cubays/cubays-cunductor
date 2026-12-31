@@ -14,14 +14,14 @@ bool traditional(LANGID l)
     return PRIMARYLANGID(l) == LANG_CHINESE && (sub == SUBLANG_CHINESE_TRADITIONAL || sub == SUBLANG_CHINESE_HONGKONG || sub == SUBLANG_CHINESE_MACAU);
 }
 
+} // namespace
+
 std::string cubasesWord(const char* english)
 {
     char text[64]{};
     if (!CU_HOST_HAS_FN(H, cubaseTranslate) || H->cubaseTranslate(english, text, sizeof text) >= (int)sizeof text) return {};
     return text;
 }
-
-} // namespace
 
 Language languageFor(const std::string& uiLanguage, const std::string& wordForJapanese, uint16_t windows)
 {

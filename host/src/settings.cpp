@@ -14,7 +14,6 @@ namespace {
 constexpr char kShare[] = "shareWithAi";
 constexpr char kMode[] = "mode";
 constexpr char kMarks[] = "marks";
-constexpr char kWatch[] = "watchMyChanges";
 constexpr char kReadOnly[] = "read_only", kGoAhead[] = "go_ahead";
 constexpr char kKept[] = "interruptedTask";
 // Cubays reads a broken settings file as "nothing stored", which would mean the default. A value of ours that does not come
@@ -24,7 +23,6 @@ constexpr char kReadable[] = "readable";
 std::atomic<bool> g_off{ true };
 void (*g_modeChanged)() = nullptr;
 void (*g_marksWanted)() = nullptr;
-void (*g_watchChanged)() = nullptr;
 
 std::string stored(const char* key, size_t most = 64)
 {
@@ -52,13 +50,11 @@ void startSharing()
 void onModeChanged(void (*fn)()) { g_modeChanged = fn; }
 void onMarksWanted(void (*fn)()) { g_marksWanted = fn; }
 bool marksWanted() { return H->settingGetBool(H, kMarks, 1) != 0; }
-void onWatchChanged(void (*fn)()) { g_watchChanged = fn; }
 
 void settingChanged(const char* key)
 {
     if (strcmp(key, kMode) == 0 && g_modeChanged) g_modeChanged();
     if (strcmp(key, kMarks) == 0 && g_marksWanted) g_marksWanted();
-    if (strcmp(key, kWatch) == 0 && g_watchChanged) g_watchChanged();
     if (strcmp(key, kShare) != 0) return;
     const bool on = makeReadable() && H->settingGetBool(H, kShare, 0) != 0;
     if (on == !g_off) return;
@@ -81,8 +77,6 @@ bool sharingKnownOff() { return g_off; }
 bool goesAhead() { return readable() && stored(kMode) == kGoAhead; }
 
 void setGoesAhead(bool on) { H->settingSet(H, kMode, on ? kGoAhead : kReadOnly); }
-
-bool watchesHim() { return H->settingGetBool(H, kWatch, 1) != 0; }
 
 // With the process it belongs to: once Cubase was closed it says nothing about the project any more.
 void keep(const std::string& text)

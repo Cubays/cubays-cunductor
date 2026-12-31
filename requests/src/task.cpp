@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "cunductor/host.h"
+#include "cunductor/clean_text.h"
 #include "desk_live.h"
 #include "list.h"
 #include "sounds.h"
@@ -146,7 +147,8 @@ Work task(const Request& r)
     }
     m->ask.key = r.args["key"].str();
     m->ask.client = { r.process, r.args["client"].str() };
-    m->ask.content = contentOf(m->args);
+    m->ask.content = contentOf(m->args);   // display text does not change the identity of a retry
+    m->ask.hint = panel::cleanText(m->args["hint"].str(), 64);
     m->ask.task.title = m->args["title"].str();
     if (m->ask.key.empty() || m->ask.key.size() > 200) return inOneTurn(Reply::refused(code::badRequest));
     return [m] { return m->turn(); };

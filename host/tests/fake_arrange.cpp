@@ -215,7 +215,8 @@ int trackContent(CuTrack t, CuArrTrackContent* out)
     if (F->contentFails || !track || !find(F->listed, of(t))) return track ? CU_ARR_FAILED : CU_ARR_GONE;
     const bool curves = std::any_of(track->curves.begin(), track->curves.end(), [](const FakeCubase::Curve& c) { return !c.points.empty(); });
     out->otherContent = track->madeIn != F->visit ? -1 : track->more == Answer::Yes || curves || !track->audio.empty() ? 1 : track->more == Answer::No ? 0 : -1;
-    snprintf(out->whatUtf8, sizeof out->whatUtf8, "%s", out->otherContent ? track->moreAt.c_str() : "");
+    const char* what = track->more == Answer::Yes ? track->moreAt.c_str() : curves ? "automation" : !track->audio.empty() ? "audio" : "unknown";
+    snprintf(out->whatUtf8, sizeof out->whatUtf8, "%s", out->otherContent ? what : "");
     return CU_ARR_OK;
 }
 
@@ -362,7 +363,13 @@ int partChange(const CuHost*, CuArrPartId id, const CuArrPartChange* c)
         for (auto& d : p->directions) d.at += start - p->start;
         p->start = start;
         p->end = end;
-        if (c->fields & CU_ARR_CHANGE_NAME) p->name = c->nameUtf8;
+        if (c->fields & CU_ARR_CHANGE_NAME) {
+            p->name = c->nameUtf8;
+            if (p->same)
+                for (auto& t : F->tracks)
+                    for (auto& [other, o] : t.parts)
+                        if (o.same == p->same) o.name = p->name;
+        }
         if (c->fields & CU_ARR_CHANGE_MUTED) p->muted = c->muted != 0;
         return CU_ARR_OK;
     });
@@ -374,7 +381,8 @@ int partCopy(const CuHost*, CuArrPartId id, CuTrack t, double start, CuArrPartId
         const auto* p = F->part(id);
         auto* track = F->track(of(t));
         if (!p || !track) return CU_ARR_GONE;
-        if (!holdsParts(*track)) return CU_ARR_WRONG_KIND;
+        const auto on = std::find_if(F->tracks.begin(), F->tracks.end(), [&](const auto& other) { return other.parts.count(id) != 0; });
+        if (!holdsParts(*track) || on->linear != track->linear) return CU_ARR_WRONG_KIND;
         if (track->locked) return CU_ARR_LOCKED;
         if (start < 0 || start + p->end - p->start > length() + 1e-6) return CU_ARR_OUT_OF_RANGE;
         FakeCubase::Part copy{ start, start + p->end - p->start, p->name };
@@ -497,6 +505,17 @@ int versionDelete(const CuHost*, CuTrack t, int32_t index)
         return CU_ARR_OK;
     });
 }
+// The shared copies have the same notes, each from its own start.
+CuArrStatus follow(const FakeCubase::Part& p)
+{
+    for (auto& t : F->tracks)
+        for (auto& [id, o] : t.parts) {
+            if (!p.same || o.same != p.same || &o == &p) continue;
+            o.notes = p.notes;
+            for (auto& [n, note] : o.notes) note.start += o.start - p.start;
+        }
+    return CU_ARR_OK;
+}
 int notesAdd(const CuHost*, CuArrPartId id, const CuArrNote* notes, int count, CuArrNoteId* ids)
 {
     return editing([&] {
@@ -513,7 +532,7 @@ int notesAdd(const CuHost*, CuArrPartId id, const CuArrNote* notes, int count, C
             const double at = F->holdsInPart ? std::clamp(notes[i].startPpq, p->start, p->end - 1.0 / 480) : notes[i].startPpq;
             p->notes[ids[i]] = { at, notes[i].lengthPpq, notes[i].pitch, notes[i].velocity, notes[i].channel };
         }
-        return CU_ARR_OK;
+        return follow(*p);
     });
 }
 int notesChange(const CuHost*, CuArrPartId id, const CuArrNote* notes, int count, uint32_t fields)
@@ -537,7 +556,7 @@ int notesChange(const CuHost*, CuArrPartId id, const CuArrNote* notes, int count
             if (fields & CU_ARR_NOTE_START) now.start = notes[i].startPpq;
             if (fields & CU_ARR_NOTE_LENGTH) now.length = notes[i].lengthPpq;
         }
-        return CU_ARR_OK;
+        return follow(*p);
     });
 }
 int notesDelete(const CuHost*, CuArrPartId id, const CuArrNoteId* ids, int count)
@@ -547,7 +566,7 @@ int notesDelete(const CuHost*, CuArrPartId id, const CuArrNoteId* ids, int count
         if (!p) return CU_ARR_GONE;
         for (int i = 0; i < count; ++i)
             if (!p->notes.erase(ids[i])) return CU_ARR_GONE;
-        return CU_ARR_OK;
+        return follow(*p);
     });
 }
 int controllersReplace(const CuHost*, CuArrPartId id, const CuArrControllerRange* range, const CuArrController* events, int count, CuArrControllerId*)

@@ -129,6 +129,7 @@ int main(int argc, char** argv)
     insertMoveTests();
     moveOutputTests();
     midiOutTests();
+    metersTests();
     showTests();
     findTests();
     commandTests();

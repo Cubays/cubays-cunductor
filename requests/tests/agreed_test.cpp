@@ -84,27 +84,6 @@ void theFader()
     CHECK((*all.w.desk->goBack(kStudio, "r1", { true, {} }))["reason"].str() == "read_only");
 }
 
-// He does not want his changes watched: all goes back at the first word, from the client and from the panel.
-void notWatched()
-{
-    for (const bool client : { true, false }) {
-        SongWorld s;
-        const uint64_t a = s.cubase.addTrack(C::kAudio, "Vox");
-        s.run("[" + mix(s.track("Vox"), "'volume':'-6'") + ",{'kind':'track.create','type':'midi','name':'Bass'}]");
-        s.w.finish();
-        s.cubase.channel(a).volume = -3;
-        s.cubase.edit("Add Drums", [](C& c) { c.addTrack(C::kAudio, "Drums"); });
-        CHECK((*s.w.desk->goBack(kStudio, "r1"))["reason"].str() == "not_on_top");
-        s.w.watches = false;                                // while the round is open
-        if (client) CHECK((*s.w.desk->goBack(kStudio, "r1"))["state"].str() == "putting_back");
-        else s.w.desk->putBack(1);
-        s.w.run();
-        const Json j = *s.w.desk->backResult("r1");
-        CHECK(j["state"].str() == "put_back" && j["held_back"].items().empty() && j["overwrote"].items().size() == 1 && j["overwrote"].items()[0]["overwrote"].str() == "-3.00 dB");
-        CHECK(s.cubase.channel(a).volume == 0 && !s.cubase.track("Bass") && !s.cubase.track("Drums") && j["went_too"].dump() == "[\"Add Drums\"]");
-    }
-}
-
 // What moves along with it is told by name.
 void theOthers()
 {
@@ -381,7 +360,6 @@ void theChain()
 void agreedTests()
 {
     theFader();
-    notWatched();
     theOthers();
     aRowOfHis();
     tracksAndParts();

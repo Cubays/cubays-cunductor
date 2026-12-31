@@ -25,7 +25,7 @@ public:
     std::vector<uint64_t> mixerRows() const;
     std::string titles() const;                         // of what it made
     std::vector<uint64_t> tracks() const;               // that are named there, by their handles
-    // {"changed":[..],"more","undid":[titles],"redid":[titles],"entry":"none.."}
+    // {"changed":[..],"more","not_shown","undid":[titles],"redid":[titles],"entry":"none.."}
     Json told() const;
 
 private:

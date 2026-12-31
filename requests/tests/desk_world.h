@@ -9,6 +9,7 @@
 #include "check.h"
 #include "cunductor/texts.h"
 #include "desk.h"
+#include "hearing.h"
 #include "marks.h"
 
 namespace cunductor::requests {
@@ -73,7 +74,6 @@ struct World final : edit::Host, PanelWindow {
     std::string name = "Song";
     bool ahead = true;                  // the mode
     bool shares = true;
-    bool watches = true;                // his changes
     bool returns = true;                // the core knows a project again that was away
     std::set<uint32_t> gone;            // clients that are not there any more
     int64_t now = 1000;
@@ -115,12 +115,12 @@ struct World final : edit::Host, PanelWindow {
         isUp = false;
         view = {};
         last = {};
-        desk.emplace(Outside{ *this, *this, [this](int ms) { due = ms; }, [this] { return shares; }, [this] { return ahead; }, [this](bool on) { ahead = on; }, [this] { return watches; },
+        desk.emplace(Outside{ *this, *this, [this](int ms) { due = ms; }, [this] { return shares; }, [this] { return ahead; }, [this](bool on) { ahead = on; },
                               [this] { return going; }, [this] { return undoNotNow ? undoNotNow() : Words(); }, [this] { return nameNow ? nameNow() : project ? name : std::string(); }, [this] { return fileNow ? fileNow() : std::string(); }, [this] { return visitNow ? visitNow() : visits; },
                               [this](uint64_t p) { return comesBackNow ? comesBackNow(p) : returns; }, [this](uint32_t p) { return !gone.contains(p); }, [this](int ms) { now += ms; },
                               [this](const std::string& s) { kept = s; }, [this](const std::string& s) { log += s + '\n'; },
                               [this](const host::Marked& m) { return markNow && markNow(m); }, [this] { return !marksWantedNow || marksWantedNow(); }, [this](const host::Marked& m) { if (showNow) showNow(m); },
-                              [this] { return editsNow ? editsNow() : std::string(); } });
+                              [this] { return editsNow ? editsNow() : std::string(); }, hearingWaitsFor });
     }
 
     uint64_t activeProject() override { return projectNow ? projectNow() : project; }

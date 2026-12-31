@@ -14,16 +14,19 @@ Json partThere() { return Json::object().set("type", "string").set("description"
 Json partCopy()
 {
     Json p = Json::object();
-    p.set("kind", kindProperty("part.copy").set("description", "Copies a MIDI part, once or several times in a row."));
+    p.set("kind", kindProperty("part.copy").set("description", "Copies a MIDI part, once or several times in a row, onto its track or others, also as shared copies."));
     p.set("part", partProperty());
-    p.set("bar", whole("The bar the copy starts at. Left out: right after the original."));
+    p.set("bar", whole("The bar the copy starts at. Left out: right after the original; with \"tracks\", or shared on another track, where the original starts."));
     p.set("beat", number("The beat of that bar, from 1. Default 1."));
-    p.set("times", whole("How many copies, one right after the other, 1 to 64. Default 1."));
-    p.set("shared", Json::object().set("type", "boolean").set("description", "true = shared copies: a change in one shows in all of them. They stay on the track of the part, behind it, and keep its name. Default false."));
+    p.set("times", whole("How many copies on each track, one right after the other, 1 to 64. Default 1."));
+    p.set("shared", Json::object().set("type", "boolean").set("description", "true links notes, controllers and the part name. Omit \"name\" unless the original and all shared copies should also be renamed. Default false."));
     p.set("track", trackProperty().set("description", "Another track with MIDI parts for the copy: an id (t-...) or the \"as\" of an earlier track.create. Left out: the same track."));
+    p.set("tracks", Json::object().set("type", "array").set("items", trackProperty()).set("minItems", 1).set("maxItems", 32).set("description", "Instead of \"track\": several of them, each gets the copy."));
     p.set("name", text("The name of the copies, up to 100 characters. Left out: that of the original."));
-    p.set("as", asProperty("$chorus").set("description", "A name later steps of this task can use for the copy, for example \"$chorus\"; with several copies the next ones are \"$chorus-2\", \"$chorus-3\". The user does not see it."));
-    return stepObject("Copies a part with its notes and controllers as they are at this step. Every copy is independent, unless \"shared\" is true: changing it (notes.change) leaves the original alone.", std::move(p), { "kind", "part" });
+    p.set("as", asProperty("$chorus").set("description", "A name later steps of this task can use for the copy, for example \"$chorus\"; with several copies the next ones are \"$chorus-2\", \"$chorus-3\", track by track. The user does not see it."));
+    return stepObject("Copies notes and controllers. Copies are independent by default. To unlink an existing shared MIDI part, use cunductor_show with its part id. Confirm in cunductor_context that only that part and no audio are selected. "
+                      "Run command.run with command \"Edit/To Real Copy\" in a separate task. If unavailable, ask the user to focus the Project window. Recheck the selection before retrying and verify the result with cunductor_notes. "
+                      "One line on several tracks: {\"kind\":\"part.copy\",\"part\":\"m-1\",\"tracks\":[\"t-2\",\"t-3\"],\"shared\":true}, and a note is corrected once, in any of the parts.", std::move(p), { "kind", "part" });
 }
 
 Json partMove()
@@ -43,7 +46,7 @@ Json partRename()
     p.set("kind", kindProperty("part.rename").set("description", "Gives a MIDI part another name."));
     p.set("part", partThere());
     p.set("name", text("The new name, 1 to 100 characters."));
-    return stepObject("Renames one part.", std::move(p), { "kind", "part", "name" });
+    return stepObject("Renames the part and all its shared copies. Equal names alone do not imply sharing.", std::move(p), { "kind", "part", "name" });
 }
 
 Json partMute()

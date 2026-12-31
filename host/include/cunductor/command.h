@@ -38,7 +38,7 @@ public:
     OwnChange& change() { return change_; }     // ends with this
 
 private:
-    CommandRun() : change_({ .what = Own::What::Command }) {}
+    CommandRun() = default;
 
     OwnChange change_;
     uint64_t number_ = 0;

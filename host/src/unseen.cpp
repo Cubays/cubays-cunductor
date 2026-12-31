@@ -1,7 +1,11 @@
 #include "cunductor/unseen.h"
 
+#include <algorithm>
+
 #include "arrange_api.h"
 #include "cunductor/host.h"
+#include "cunductor/song_part.h"
+#include "cunductor/track_names.h"
 #include "internal.h"
 #include "part_numbers.h"
 
@@ -68,6 +72,33 @@ Copies copiesOf(uint64_t part)
     CuArrPartContent c{ sizeof c };
     if (!read(part, c) || c.sharedPlaces < 0) return {};
     return { c.sharedPlaces == 1 ? Answer::No : Answer::Yes, c.sharedPlaces };
+}
+
+SharedParts::SharedParts()
+{
+    for (const TrackNames::Row& r : readTrackNames().rows) tracks_.push_back(r.track);
+}
+
+bool SharedParts::next()
+{
+    if (at_ >= tracks_.size()) return false;
+    for (const uint64_t id : partsOf(tracks_[at_]))
+        if (const std::optional<Part> p = readPart(id); p && p->notes) all_.push_back({ id, p->notes });
+    return ++at_ < tracks_.size();
+}
+
+std::vector<uint64_t> SharedParts::of(uint64_t part)
+{
+    const auto first = [](One& one) {
+        if (const std::vector<Note> notes = one.first ? std::vector<Note>() : notesOf(one.part); !notes.empty()) one.first = notes.front().id;
+        return one.first;
+    };
+    const auto self = std::find_if(all_.begin(), all_.end(), [&](const One& o) { return o.part == part; });
+    std::vector<uint64_t> others;
+    if (self == all_.end()) return others;
+    for (One& o : all_)
+        if (o.part != part && o.notes == self->notes && first(o) && first(o) == first(*self)) others.push_back(o.part);
+    return others;
 }
 
 } // namespace cunductor::host

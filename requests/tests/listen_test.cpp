@@ -72,6 +72,33 @@ void listenTests()
         const auto& made = e.s.cubase.exports;
         CHECK(made.size() == 1 && made[0].channels == std::vector<uint64_t>{ 1 } && made[0].start == 32 && made[0].end == 39 && made[0].effects == 0 && made[0].bits == 24 && made[0].tail == 0);
         CHECK(e.s.cubase.rows.size() == rows && e.ask("{'listening':'h999'}")["did"].str() == "forgotten");
+        const std::string id = r["listen_id"].str();
+        CHECK(id.starts_with("listen-") && listeningFile(id) == file && e.ask("{'resolve':'" + id + "'}")["file"].str() == file);
+        const std::string keep = "[{'kind':'audio.keep','listen_id':'" + id + "'}]";
+        CHECK(e.s.refused("[{'kind':'audio.keep','listen_id':'../tone.wav'}]").starts_with("bad_listening"));
+        e.s.cubase.folder.clear();
+        CHECK(e.s.refused(keep).starts_with("bad_folder"));
+        const auto project = e.folder.parent_path() / "cunductor-keep-test";
+        std::filesystem::create_directories(project);
+        e.s.cubase.folder = project.string();
+        e.s.cubase.playing = false;
+        e.s.run(keep);
+        const std::string saved = e.s.step(0)["file"].str();
+        CHECK(e.s.w.windowState() == TaskState::Done && !saved.empty() && pathOf(saved).parent_path() == project / "Audio" / "Cunductor");
+        CHECK(!saved.empty() && readSound(saved) && readSound(saved)->samples == readSound(file)->samples && made.size() == 1);
+        e.s.w.finish();
+        e.s.run(keep);
+        CHECK(e.s.step(0)["file"].str() == saved && made.size() == 1 && !e.s.w.offers("Put back"));
+        e.s.w.finish();
+        std::filesystem::remove(pathOf(file));
+        CHECK(e.s.refused(keep).starts_with("bad_listening") && std::filesystem::exists(pathOf(saved)));
+        dropListenings();
+        CHECK(listeningFile(id).empty());
+        std::error_code ec;
+        if (!saved.empty() && pathOf(saved).parent_path() == project / "Audio" / "Cunductor") std::filesystem::remove(pathOf(saved), ec);
+        std::filesystem::remove(project / "Audio" / "Cunductor", ec);
+        std::filesystem::remove(project / "Audio", ec);
+        std::filesystem::remove(project, ec);
         CHECK(e.untilDone("{'from_bar':9}")["bars"].dump() == "[[9,0,4],[10,2]]");
     }
     {
@@ -84,6 +111,8 @@ void listenTests()
         const Json r = e.untilDone("{'from_bar':1,'tracks':['" + pad + "','" + vox + "','" + pad + "']}");      // a file for each, in one go
         const std::vector<Json>& files = r["files"].items();
         CHECK(e.s.cubase.exports.size() == 1 && (e.s.cubase.exports[0].channels == std::vector<uint64_t>{ e.s.cubase.track("Pad")->channel, e.s.cubase.track("Vox")->channel }) && r["stopped_playing"].isNull());
+        CHECK(files.size() == 2 && files[0]["listen_id"].str() != files[1]["listen_id"].str() && listeningFile(files[1]["listen_id"].str()) == files[1]["file"].str());
+        CHECK(!r["sum_file"].str().empty() && listeningFile(r["listen_id"].str()) == r["sum_file"].str());
         CHECK(files.size() == 2 && files[0]["track"].str() == pad && files[0]["name"].str() == "Pad" && files[1]["track"].str() == vox && files[1]["file"].str().ends_with("Vox.wav") && files[0]["silent_because"].isNull());
         CHECK(e.untilDone("{'from_bar':1,'in_the_mix':true,'tracks':['" + vox + "']}")["did"].str() == "rendered" && e.s.cubase.exports[1].effects == 3);
         CHECK(e.ask("{'from_bar':1,'tracks':['" + e.s.track("Keys") + "']}")["did"].str() == "no_sound" && e.ask("{'from_bar':1,'tracks':['t-nothing']}")["code"].str() == code::unknownId);

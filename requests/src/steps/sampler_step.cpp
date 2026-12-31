@@ -6,6 +6,7 @@
 
 #include "curve_read.h"
 #include "cunductor/counted.h"
+#include "cunductor/render_folder.h"
 #include "cunductor/texts.h"
 #include "in_place.h"
 #include "under_curve.h"
@@ -79,8 +80,10 @@ public:
     edit::Progress write() override
     {
         startOver();
+        if (plays_.empty()) plays_ = c_.copied ? host::projectCopy(c_.file, true) : c_.file;
+        if (plays_.empty()) return { S::Nothing, say("nothing can be written in the project's folder") };
         before_ = state();
-        const edit::Progress p = change([&] { return host::loadSampler(track_->handle, c_.file); });
+        const edit::Progress p = change([&] { return host::loadSampler(track_->handle, plays_); });
         if (p.status == S::Done) in_.written(), left_ = file();
         // Cubase has paused its audio, as it does for a moment after a track was made; it goes on between two turns.
         if (p.status == S::NotNow && ++tries_ >= kTries) return { S::Nothing, p.detail };
@@ -89,7 +92,9 @@ public:
     std::optional<edit::Reading> readBack() override
     {
         const std::string now = file();
-        return edit::Reading{ now == left_ && sameOnDisk(now, c_.file) ? edit::Result::Applied : edit::Result::NotConfirmed, edit::Value{ nameOfFile(now), {} }, {} };
+        const bool applied = now == left_ && sameOnDisk(now, plays_);
+        if (applied && c_.copied) *c_.copied = plays_;
+        return edit::Reading{ applied ? edit::Result::Applied : edit::Result::NotConfirmed, edit::Value{ nameOfFile(now), {} }, {} };
     }
     std::optional<bool> there() override
     {
@@ -128,6 +133,7 @@ private:
 
     const SampleChange c_;
     int tries_ = 0;
+    std::string plays_;
     std::string before_, left_;     // left_: the file as the plug-in itself writes its path, it is not always the text it was given
 };
 

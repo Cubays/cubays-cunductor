@@ -72,14 +72,14 @@ const Text kTexts[] = {
     { "not_taken", "other_plugin", "That sound is for another plug-in: see \"why\". Choose one for this plug-in with \"plugin\" in cunductor_find, or load the other instrument." },
     { "not_taken", "too_many_notes", "Too many notes for one task: see \"why\". Send the first part now and the rest in a second task." },
     { "not_taken", "unknown_kind", "Cunductor has no step of that kind, and nothing was changed. The kinds it has are in \"steps\" of cunductor_task." },
-    { "not_taken", "solo_active", "Something is soloed in Cubase, and then a mute does not stay. Ask the user to switch solo off." },
+    { "not_taken", "solo_active", "Something is soloed in Cubase, and then a mute does not stay. See in cunductor_project what it is, and ask the user whether it may go: mix.set with \"solo\": false takes it off, in a task before this one." },
     { "not_taken", "automation_holds", "A curve moves that value and would set it back. \"automation.change\" makes the curve as a whole higher or lower, \"automation.write\" writes it anew. Setting it directly stays only while Read is off for it." },
     { "not_taken", "other_panner", "The pan of that channel is not one number (another kind of panner, or none), so Cunductor leaves it alone: the user can set it." },
     { "not_taken", nullptr, "The task was not taken and nothing was changed: see \"why\". Correct it and call again with the same key." },
 };
 
 // Refusals for something no step of Cunductor does: the same words as in the instructions follow.
-constexpr const char* kNoStep[] = { "unknown_kind", "cannot_be_set", "other_panner", "automation_write", "solo_active" };
+constexpr const char* kNoStep[] = { "unknown_kind", "cannot_be_set", "other_panner", "automation_write" };
 
 } // namespace
 
@@ -111,6 +111,8 @@ std::string taskText(const Json& r)
             s += " Behind the \"to\" of a \"new_curve\" with \"after\": \"back\" the value from before is there again at once. When the user will not want that (a fade-out while a sound still rings), send it again with \"after\": \"stay\"; tell them which it is.";
             break;
         }
+    if (std::any_of(steps.begin(), steps.end(), [](const Json& step) { return step["state"].str() == "done" && step.has("shared_with"); }))
+        s += " A part that was changed has shared copies, see \"shared_with\": the change is in those too.";
     if (r["over"].boolOr(false) && r["state"].str() != "not_taken") s += " Nothing more to do for this message of the user? Then call cunductor_done.";
     if (r["repeated"].boolOr(false)) s += " This key was sent before: this is that same task, nothing was added.";
     return s;

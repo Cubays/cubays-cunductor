@@ -14,7 +14,7 @@ struct Panel::Impl : std::enable_shared_from_this<Panel::Impl> {
 
     Impl(const CuHost* host, PanelCallbacks callbacks)
         : H(host), cb(std::move(callbacks)), view(host, [this](const Hit& h) { post({ Event::Click, h }); }),
-          tab(host, [this](const Hit& h) { post({ Event::Click, h }); }, [this] { post({ Event::Seen, {} }); }) {}
+          tab(host, [this](const Hit& h) { post({ Event::Click, h }); }, [this] { post({ Event::Seen, {} }); }, cb.light) {}
 
     const CuHost* H;
     PanelCallbacks cb;
@@ -67,6 +67,7 @@ struct Panel::Impl : std::enable_shared_from_this<Panel::Impl> {
         case On::Back: call(cb.open, uint64_t{ 0 }); break;
         case On::PutBack: call(cb.putBack, h.id); break;
         case On::OpenPlugin: call(cb.openPlugin, h.id); break;
+        case On::AudioCheck: call(cb.audioCheck); break;
         case On::ClearMarks: call(cb.clearMarks); break;
         case On::Toggle:
         case On::Nothing: break;

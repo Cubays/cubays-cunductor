@@ -23,16 +23,6 @@ bool pluginThere(uint64_t device);
 uint64_t trackOfPlugin(uint64_t device);        // 0 = a rack instrument without one, or it is gone
 
 KeptState readState(uint64_t device);       // NULL = the plug-in does not give it
-// The preset that is chosen, also in the plug-in's own window. Some keep its name in their settings, and writing those out takes
-// one with many samples some hundred ms: one plug-in in a UI turn. That the settings are others says nothing about who changed
-// them: Vital keeps the tempo in them, and Serum 2 where its effects are after every playback.
-struct ChosenPreset {
-    enum class Is { Read, TooBig, NotGiven } is = Is::NotGiven;
-    std::string name;                       // "" = none is known
-    double ms = 0;                          // so long the plug-in took
-};
-ChosenPreset readPreset(uint64_t device, size_t most);      // most: bytes
-std::vector<uint64_t> rackInstruments();    // of the F11 rack
 
 // "" = Cubase has passed it on; whether the plug-in took it shows only in readState.
 Words writeState(uint64_t device, const PluginState& state);

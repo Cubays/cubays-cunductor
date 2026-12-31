@@ -20,7 +20,7 @@ void proposalAndApply()
     CHECK(*what.wanted.normalized == 0.75 && what.wanted.text == "7.5 dB");
     CHECK((what.target == std::vector<cunductor::Words>{ "Bass", "EQ", "High gain" }));
     CHECK(what.action == Action::Change && what.replaces && what.noun == "parameter" && what.count == 1);
-    CHECK(what.canPutBack && what.warning.empty() && !r.shown.steps[0].checkedInPart);
+    CHECK(what.canPutBack && what.warning.empty());
     CHECK(r.proposedMs == b.host.wall);
     CHECK(r.closedMs == 0 && !r.steps[0].apply.reached);
     CHECK(b.host.writes == 0 && b.host.calls.empty());

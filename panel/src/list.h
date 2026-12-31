@@ -11,9 +11,9 @@ inline float roundPitch(float w) { return roundH(w) + 2; }
 
 inline float listHeight(size_t rounds, float w) { return rounds ? kGap + roundPitch(w) * static_cast<float>(rounds) + kGap - 2 : 0; }
 
-// The lines, and under them the button, while something has a frame.
+// The rounds and the footer actions.
 struct ListLayout {
-    CuRect view{}, clear{};             // clear: w 0 = it is not there
+    CuRect view{}, clear{}, audio{};             // clear: w 0 = it is not there
 };
 ListLayout makeList(const PanelView& v, CuRect page, const MeasureFont& measure);
 

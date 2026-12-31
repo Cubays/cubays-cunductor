@@ -1,4 +1,5 @@
 #include "head.h"
+#include "activity.h"
 
 #include <cmath>
 
@@ -18,6 +19,16 @@ const char* iconOf(const Permission& p)
     return p.state == P::GoAhead ? "unlockIcon" : "lockIcon";
 }
 
+// Under the heading. What he has to do comes before how far a task is.
+std::string saidOf(const PanelView& v)
+{
+    if (activity(v) == CU_LIGHT_WORKING && !v.showProgress) return {};
+    if (activity(v) == CU_LIGHT_WAITING && v.waitsFor.empty()) return own(texts::kKeepEditsApart);
+    const std::string line = lineOf(v.permission);
+    if (v.waitsFor.empty() || v.permission.state == P::Off || v.permission.state == P::Asked) return line;
+    return own(texts::kWaitsForControl, v.waitsFor);
+}
+
 }  // namespace
 
 HeadLayout makeHead(const PanelView& v, float w, const MeasureFont& measure)
@@ -28,11 +39,18 @@ HeadLayout makeHead(const PanelView& v, float w, const MeasureFont& measure)
     float y = kMargin;
     const size_t lines = w >= kOneLine ? 1 : 2;
     const float under = kLineH * static_cast<float>(lines);
-    l.line = wrapText(lineOf(p), inner, lines, inFont(measure, CU_FONT_LABEL));
+    l.said = saidOf(v);
+    l.line = wrapText(l.said, inner, lines, inFont(measure, CU_FONT_LABEL));
     if (l.line.lines.empty()) y += std::floor(under / 2);       // a heading by itself stands in the middle of the room for both
     l.icon = { kMargin, y, 18, kRowH };
     l.iconName = iconOf(p);
-    l.heading = box(measure, { x, y, inner, kRowH }, headingOf(p), CU_FONT_BANNER);
+    std::string heading = headingOf(p);
+    if (activity(v) == CU_LIGHT_WORKING && !v.showProgress)
+        heading = v.workHint.empty() ? own(texts::kBusyNow) : v.workHint;
+    if (activity(v) == CU_LIGHT_FAILED) heading = own(texts::kTaskFailed);
+    if (activity(v) == CU_LIGHT_WAITING && v.waitsFor.empty())
+        heading = own(texts::kHistoryGrace, std::to_string(v.graceSeconds));
+    l.heading = box(measure, { x, y, inner, kRowH }, heading, CU_FONT_BANNER);
     l.lineRect = { x, y + kRowH, inner, height(l.line) };
     y = kMargin + kRowH + under + 8;
 
@@ -67,10 +85,10 @@ Hit hitAt(const HeadLayout& l, CuPoint p)
     return {};
 }
 
-Tip tipAt(const HeadLayout& l, const Permission& of, CuPoint p)
+Tip tipAt(const HeadLayout& l, CuPoint p)
 {
     Tip t;
-    if (!tipOf(l.heading, p, t)) tipOf(l.line, l.lineRect, lineOf(of), p, t);
+    if (!tipOf(l.heading, p, t)) tipOf(l.line, l.lineRect, l.said, p, t);
     return t;
 }
 

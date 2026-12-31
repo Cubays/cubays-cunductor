@@ -10,7 +10,7 @@ namespace cunductor::panel {
 class Tab {
 public:
     // seen: one has come on the screen. Called from the core's window handling, as onClick is.
-    Tab(const CuHost* host, View::OnClick onClick, std::function<void()> seen);
+    Tab(const CuHost* host, View::OnClick onClick, std::function<void()> seen, std::function<void(const char*, int)> light);
     ~Tab();                                     // the core takes the tab itself away after CubaysModExit
     Tab(const Tab&) = delete;
     Tab& operator=(const Tab&) = delete;
@@ -32,6 +32,9 @@ private:
     View::OnClick onClick_;
     std::function<void()> seen_;
     PanelView data_;
+    std::function<void(const char*, int)> light_;
+    int lastLight_ = -1;
+    void updateLight(const PanelView& v);
     std::map<CuCanvas, std::unique_ptr<View>> views_;
 };
 

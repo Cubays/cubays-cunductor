@@ -6,7 +6,11 @@
 
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
+#include <fstream>
+
+#include "internal.h"
 
 namespace cunductor::host {
 namespace {
@@ -34,7 +38,80 @@ fs::path folder()
     return out;
 }
 
+std::string renderName()
+{
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    char name[64];
+    snprintf(name, sizeof name, "render-%04u%02u%02u-%02u%02u%02u-%03u", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
+    return name;
+}
+
+bool sameContent(const fs::path& from, const fs::path& to)
+{
+    std::error_code ec;
+    auto left = fs::file_size(from, ec);
+    if (ec || !left || fs::file_size(to, ec) != left || ec) return false;
+    std::ifstream a(from, std::ios::binary), b(to, std::ios::binary);
+    char x[16384], y[sizeof x];
+    while (left) {
+        const auto n = static_cast<std::streamsize>(left < sizeof x ? left : sizeof x);
+        if (!a.read(x, n) || !b.read(y, n) || std::memcmp(x, y, n)) return false;
+        left -= n;
+    }
+    return true;
+}
+
 } // namespace
+
+bool isRender(const std::string& file)
+{
+    const fs::path in = folder();
+    if (in.empty()) return false;
+    std::error_code ec;
+    const fs::path root = fs::weakly_canonical(in, ec);
+    if (ec) return false;
+    fs::path p = fs::weakly_canonical(pathOf(file), ec);
+    if (ec) return false;
+    while (p.has_relative_path()) {
+        if (!_wcsicmp(p.c_str(), root.c_str())) return true;
+        p = p.parent_path();
+    }
+    return false;
+}
+
+namespace {
+
+std::string copyAudio(const std::string& file, bool create, const std::string& listening)
+{
+    char dir[2048]{};
+    if (H->projectDir(dir, sizeof dir) <= 0) return {};
+    const fs::path from = pathOf(file);
+    fs::path in = pathOf(dir) / L"Audio";
+    if (!listening.empty()) in /= L"Cunductor";
+    if (!in.is_absolute() || isRender(utf8Of(in))) return {};
+    std::error_code ec;
+    if (create && fs::is_directory(pathOf(dir), ec)) fs::create_directories(in, ec);
+    if (ec || !fs::is_directory(in, ec)) return {};
+    const fs::path name = listening.empty() ? from.filename() : pathOf(listening + ".wav");
+    fs::path to = in / name;
+    for (int n = 2; fs::exists(to, ec); ++n) {
+        if (!fs::is_symlink(to, ec) && !ec && sameContent(from, to)) return utf8Of(to);
+        to = in / (name.stem().wstring() + L" (" + std::to_wstring(n) + L")" + name.extension().wstring());
+    }
+    if (!create || ec || !fs::copy_file(from, to, fs::copy_options::none, ec)) return {};
+    return utf8Of(to);
+}
+
+} // namespace
+
+std::string projectCopy(const std::string& file, bool create) { return copyAudio(file, create, {}); }
+
+std::string keepListening(const std::string& file, const std::string& id)
+{
+    if (!id.starts_with("listen-") || id.find_first_not_of("listen-0123456789") != id.npos || !isRender(file)) return {};
+    return copyAudio(file, true, id);
+}
 
 std::string newRenderFolder()
 {
@@ -43,17 +120,25 @@ std::string newRenderFolder()
     std::error_code ec;
     fs::create_directories(in, ec);
     if (!fs::is_directory(in, ec)) return {};
-    SYSTEMTIME t;
-    GetLocalTime(&t);
-    char name[64];
-    snprintf(name, sizeof name, "render-%04u%02u%02u-%02u%02u%02u-%03u", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
-    return utf8Of(in / name);
+    return utf8Of(in / renderName());
 }
 
 std::string newRenderPath()
 {
-    const std::string path = newRenderFolder();
-    return path.empty() ? path : path + ".wav";
+    char dir[2048]{};
+    if (H->projectDir(dir, sizeof dir) <= 0) return {};
+    const fs::path project = pathOf(dir);
+    std::error_code ec;
+    if (!project.is_absolute() || !fs::is_directory(project, ec)) return {};
+    const fs::path in = project / L"Audio" / L"Cunductor";
+    if (isRender(utf8Of(in))) return {};
+    fs::create_directories(in, ec);
+    if (ec || !fs::is_directory(in, ec)) return {};
+    const fs::path base = in / renderName();
+    fs::path file = base.wstring() + L".wav";
+    for (int n = 2; fs::exists(file, ec); ++n)
+        file = base.wstring() + L" (" + std::to_wstring(n) + L").wav";
+    return ec ? std::string() : utf8Of(file.make_preferred());
 }
 
 void removeOldRenders()

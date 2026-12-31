@@ -38,6 +38,7 @@ const Entry kRequests[] = {
     { "show", show, Tracks },
     { "listen", listen, Tracks },
     { "hear", hear, Tracks },
+    { "meters", meters, Tracks },
 };
 
 } // namespace
@@ -67,10 +68,12 @@ Work answer(const Request& r)
         };
         if (entry->reads) host::readTogether(step);
         else step();
-        // The client sees with every answer whether it may change something, and whether he has.
+        // The client sees with every answer whether it may change something.
         if (reply && reply->ok && reply->result.isObject() && liveDesk()) {
             reply->result.set("mode", liveDesk()->heard(r.process));
-            if (const int his = liveChanges()->heard(liveDesk()->rounds(), r.process, r.op == "done")) reply->result.set("user_changed", his);
+            liveChanges()->heard(liveDesk()->rounds());
+            // Instance discovery is not an AI operation.
+            if (r.op != "hello" && liveDesk()->takeAudioCheck()) reply->result.set("_check_audio_paths", true);
         }
         return reply;
     };

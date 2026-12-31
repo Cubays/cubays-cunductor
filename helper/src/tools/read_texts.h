@@ -15,5 +15,6 @@ std::string songText(const Json& result);
 std::string audioText(const Json& result);
 std::string findText(const Json& result);
 std::string hearText(const Json& result);
+std::string metersText(const Json& result);
 
 } // namespace cunductor::helper

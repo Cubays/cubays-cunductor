@@ -157,7 +157,10 @@ Asked askChosen(const Json& arguments, const Request& request, HANDLE cancel)
     const char* status = statusOf(a);
     if (a.outcome == Outcome::Answered && a.reply.ok) {
         out.instance = *p.instance;
-        out.result = std::move(a.reply.result);
+        if (a.reply.result["_check_audio_paths"].boolOr(false)) {
+            checkAudioPaths = true;
+            out.result = without(a.reply.result, "_check_audio_paths");
+        } else out.result = std::move(a.reply.result);
         return out;
     }
     out.refusal = refuse(status, true);

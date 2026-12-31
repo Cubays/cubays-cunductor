@@ -1,4 +1,5 @@
 #include "paint.h"
+#include "activity.h"
 
 #include "cunductor/panel_texts.h"
 
@@ -64,15 +65,27 @@ void dialRow(const Painter& p, const Scene& s, const Body& b, const Item& i, con
 
 void paintHead(const Painter& p, const Scene& s, const HeadLayout& l, float w)
 {
-    using P = Permission::State;
     const PanelView& v = s.content.data();
     const Permission& of = v.permission;
-    const bool open = of.working || of.state == P::Allowed, asked = of.state == P::Asked && !of.working;
-    const CuColor quiet = cuOverlay(p.zone, p.ink, .60f), accent = p.role(CU_COL_ACCENT), divider = p.role(CU_COL_DIVIDER, p.zone, .25f);
-    if (open || asked) p.H->drawFillRect(p.c, { 0, 0, 3, l.height }, asked ? p.role(CU_COL_WARNING) : accent, 0);
-    p.icon(l.icon, l.iconName, asked ? p.role(CU_COL_WARNING) : open ? accent : quiet, 16);
+    const CuTabLight light = activity(v);
+    const bool waiting = light == CU_LIGHT_WAITING, asked = light == CU_LIGHT_APPROVAL;
+    const CuColor quiet = cuOverlay(p.zone, p.ink, .60f), divider = p.role(CU_COL_DIVIDER, p.zone, .25f);
+    const CuColor yellow = p.role(CU_COL_BYPASS);
+    const CuColor indicator = cuTabLightColor(light, s.now, p.zone, p.role(CU_COL_ACCENT), yellow, p.role(CU_COL_WARNING));
+    if (light != CU_LIGHT_IDLE) p.H->drawFillRect(p.c, { 0, 0, 3, l.height }, indicator, 0);
+    p.icon(l.icon, l.iconName, quiet, 16);
+    const float x = l.icon.x + 12, y = l.icon.y + l.icon.h * .5f + 2;
+    p.H->drawFillRect(p.c, { x - 1, y - 1, 10, 10 }, p.zone, 5);
+    p.H->drawFillRect(p.c, { x, y, 8, 8 }, indicator, 4);
     p.label(l.heading, p.text);
-    p.lines(l.lineRect, l.line, asked ? p.text : quiet);
+    if (waiting) {
+        const CuRect r = l.lineRect;
+        p.H->drawFillRect(p.c, { r.x - 5, r.y - 1, r.w + 10, r.h + 3 }, yellow, 3);
+        const CuColor ink = ((yellow >> 8) & 255u) >= 128 ? CU_BLACK : CU_WHITE;
+        p.lines(r, l.line, cuOverlay(yellow, ink, .90f));
+    } else {
+        p.lines(l.lineRect, l.line, asked || of.working ? p.text : quiet);
+    }
 
     const CuColor fill = p.role(CU_COL_BUTTON_ZONE, p.zone, .15f), selected = p.role(CU_COL_SELECTION, p.zone, .30f), edge = p.role(CU_COL_SELECTION_BORDER, p.zone, .40f);
     for (int pass = 0; pass < 2; ++pass)            // the chosen half last: its outline lies over the line they share
@@ -93,8 +106,14 @@ void paintHead(const Painter& p, const Scene& s, const HeadLayout& l, float w)
 
 void paintList(const Painter& p, const Scene& s, const ListLayout& l)
 {
-    if (l.clear.w > 0) {
+    if (l.clear.w > 0 || l.audio.w > 0)
         p.H->drawFillRect(p.c, { 0, l.view.y + l.view.h, l.view.w, 1 }, p.role(CU_COL_DIVIDER, p.zone, .25f), 0);
+    if (l.audio.w > 0) {
+        const bool queued = s.content.data().audioCheck.value_or(false);
+        const Hit hit{ On::AudioCheck, queued };
+        button(p, l.audio, own(queued ? texts::kAudioQueued : texts::kAudioCheck).c_str(), true, s.pointer.over(hit), s.pointer.down(hit), queued);
+    }
+    if (l.clear.w > 0) {
         const Hit hit{ On::ClearMarks };
         button(p, l.clear, own(texts::kClearMarks).c_str(), true, s.pointer.over(hit), s.pointer.down(hit));
     }

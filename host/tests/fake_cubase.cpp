@@ -33,6 +33,7 @@ CuColorApi g_color{};
 CuPluginsApi g_plugins{};
 CuProjectApi g_project{};
 CuChainApi g_chain{};
+CuMetersApi g_meters{};
 CuSongApi g_song{};
 CuMixdownApi g_mixdown{};
 CuSamplerApi g_sampler{};
@@ -105,6 +106,7 @@ void countReads()
 
 const void* service(const CuHost*, const char* name, uint32_t)
 {
+    F->servicesAsked.push_back(name);
     if (!std::strcmp(name, CU_SVC_PLUGINS_NAME)) return &g_plugins;
     if (F->noServices) return nullptr;
     if (!std::strcmp(name, CU_SVC_ARRANGE_NAME)) {
@@ -123,6 +125,7 @@ const void* service(const CuHost*, const char* name, uint32_t)
         g_chain.structSize = F->noMoves ? (uint32_t)offsetof(CuChainApi, moveSlot) : F->noStrip ? (uint32_t)offsetof(CuChainApi, strip) : (uint32_t)sizeof g_chain;
         return &g_chain;
     }
+    if (!std::strcmp(name, CU_SVC_METERS_NAME)) return F->noMeters ? nullptr : &g_meters;
     if (!std::strcmp(name, CU_SVC_HISTORY_NAME)) return F->noHistory ? nullptr : &g_history;
     if (!std::strcmp(name, CU_SVC_MIXER_HISTORY_NAME)) return F->mixerHistoryRuns = !F->noHistory, F->noHistory ? nullptr : &g_mixerHistory;
     if (!std::strcmp(name, CU_SVC_COMMANDS_NAME)) return F->noCommands ? nullptr : &g_commands;
@@ -168,6 +171,7 @@ void fillTables()
 
     fakePlugins(g_plugins);
     fakeChain(g_chain);
+    fakeMeters(g_meters);
     fakeSong(g_song);
     fakeMixdown(g_mixdown);
     fakeSampler(g_sampler);

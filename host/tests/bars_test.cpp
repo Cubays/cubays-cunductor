@@ -41,6 +41,13 @@ struct Song {
     }
 };
 
+std::vector<uint64_t> sharedWith(uint64_t part)
+{
+    SharedParts all;
+    while (all.next()) {}
+    return all.of(part);
+}
+
 void pieces()
 {
     Song s;
@@ -50,9 +57,10 @@ void pieces()
     CHECK(s.edit([&] { return glueParts({ right, left }, whole); }).ok && s.on(s.keys) == "Verse 0-16 Chorus 16-32 " && notesOf(whole).size() == 2);
     s.cubase.undo(), s.cubase.undo();
     CHECK(readPart(s.verse) && !readPart(left) && notesOf(s.verse).size() == 1);            // by the number it had
-    CHECK(s.edit([&] { return repeatPart(s.verse, 40, true, copy); }).ok && near(readPart(copy)->start, 40) && copiesOf(copy).places == 2 && copiesOf(s.verse).shared == Answer::Yes);
-    CHECK(s.edit([&] { return repeatPart(s.verse, 60, false, copy); }).ok && copiesOf(copy).shared == Answer::No);
-    CHECK(!s.edit([&] { return cutPart(s.verse, 16, left, right); }).ok && !s.edit([&] { return glueParts({ s.verse }, whole); }).ok && !s.edit([&] { return repeatPart(4711, 40, true, copy); }).ok);
+    CHECK(s.edit([&] { return sharePart(s.verse, s.keys, 40, copy); }).ok && near(readPart(copy)->start, 40) && copiesOf(copy).places == 2 && copiesOf(s.verse).shared == Answer::Yes);
+    CHECK(sharedWith(s.verse) == std::vector<uint64_t>{ copy } && sharedWith(copy) == std::vector<uint64_t>{ s.verse } && sharedWith(s.chorus).empty());
+    CHECK(s.edit([&] { return copyPart(s.verse, s.keys, 60, copy); }).ok && copiesOf(copy).shared == Answer::No);
+    CHECK(!s.edit([&] { return cutPart(s.verse, 16, left, right); }).ok && !s.edit([&] { return glueParts({ s.verse }, whole); }).ok && !s.edit([&] { return sharePart(4711, s.keys, 40, copy); }).ok);
 
     CHECK(s.edit([&] { return cutEvent(s.take, 16, left, right); }).ok && s.edit([&] { return glueEvents({ left, right }, whole); }).ok && s.on(s.vox) == "Take 8-24 " && !readEvent(whole)->isPart);
     const uint64_t clap = s.cubase.addAudio(s.vox, 32, 36, "Clap");
@@ -63,7 +71,7 @@ void pieces()
     stop();
     s.cubase.oldArrange = true;
     CHECK(start(table()).empty());
-    for (const Outcome& o : { s.edit([&] { return cutPart(s.verse, 8, left, right); }), s.edit([&] { return glueParts({ s.verse, s.chorus }, whole); }), s.edit([&] { return repeatPart(s.verse, 40, true, copy); }) })
+    for (const Outcome& o : { s.edit([&] { return cutPart(s.verse, 8, left, right); }), s.edit([&] { return glueParts({ s.verse, s.chorus }, whole); }), s.edit([&] { return sharePart(s.verse, s.keys, 40, copy); }) })
         CHECK(o.why == "this Cubays core is older than Cunductor and cannot do that");
 }
 

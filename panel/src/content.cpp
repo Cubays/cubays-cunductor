@@ -78,8 +78,15 @@ bool Content::set(const PanelView& v)
     v_ = {};
     v_.mode = v.mode;
     v_.elsewhere = v.elsewhere;
+    v_.audioCheck = v.audioCheck;
     v_.marks = v.marks;
     v_.permission = v.permission;
+    v_.workHint = cleanText(v.workHint, 64);
+    v_.failed = v.failed;
+    v_.editing = v.editing;
+    v_.graceSeconds = v.graceSeconds;
+    v_.showProgress = v.showProgress;
+    v_.waitsFor = cleanText(v.waitsFor, kMessageMax);
     v_.permission.who = cleanText(v.permission.who, kDisplayMax);
     v_.permission.what = cleanText(v.permission.what, kMessageMax);
     for (const RoundLine& r : v.rounds) v_.rounds.push_back(cleanLine(r));

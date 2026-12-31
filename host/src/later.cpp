@@ -26,7 +26,7 @@ struct Later {
         FILETIME t{ due.LowPart, due.HighPart };
         SetThreadpoolTimer(timer, &t, 0, 0);
     }
-} g_later, g_idle, g_hearing;
+} g_later, g_hearing;
 
 void CALLBACK fired(PTP_CALLBACK_INSTANCE, void* later, PTP_TIMER)
 {
@@ -45,13 +45,13 @@ BOOL CALLBACK switchedOff(HWND h, LPARAM out)
 
 bool startTimer()
 {
-    for (Later* l : { &g_later, &g_idle, &g_hearing }) l->timer = CreateThreadpoolTimer(fired, l, nullptr);
-    return g_later.timer && g_idle.timer && g_hearing.timer;
+    for (Later* l : { &g_later, &g_hearing }) l->timer = CreateThreadpoolTimer(fired, l, nullptr);
+    return g_later.timer && g_hearing.timer;
 }
 
 void stopTimer()
 {
-    for (Later* l : { &g_later, &g_idle, &g_hearing }) {
+    for (Later* l : { &g_later, &g_hearing }) {
         l->fn = nullptr;
         if (!l->timer) continue;
         SetThreadpoolTimer(l->timer, nullptr, 0, 0);
@@ -62,7 +62,6 @@ void stopTimer()
 }
 
 void callLater(int ms, void (*fn)()) { g_later.call(ms, fn); }
-void callIdle(int ms, void (*fn)()) { g_idle.call(ms, fn); }
 void callHearing(int ms, void (*fn)()) { g_hearing.call(ms, fn); }
 
 Words notNow()

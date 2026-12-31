@@ -25,22 +25,85 @@ void paintedFirst()
     CHECK(w.state("b") == "done " && w.values[1] == 0.7);
 }
 
+void oneAudioCheck()
+{
+    World w;
+    w.desk->showPanel();
+    w.desk->toggleAudioCheck();
+    CHECK(w.view.audioCheck == true);
+    w.desk->toggleAudioCheck();
+    CHECK(w.view.audioCheck == false && !w.desk->takeAudioCheck());
+    w.desk->toggleAudioCheck();
+    CHECK(w.desk->takeAudioCheck() && !w.desk->takeAudioCheck() && w.view.audioCheck == false);
+    w.desk->toggleAudioCheck();
+    w.switchTo(0);
+    CHECK(!w.view.audioCheck && !w.desk->takeAudioCheck());
+}
+
+void stopWhileAllowed()
+{
+    World w;
+    w.going = say("a menu is open in Cubase");
+    w.desk->propose(w.dialsAsk("a"));
+    CHECK(w.view.editing && w.view.permission.working);
+    w.desk->stopped();
+    w.going.clear();
+    w.run();
+    CHECK(w.state("a") == "refused stopped_by_user" && w.values[0] == 0.1);
+    CHECK(!w.view.editing && w.view.graceSeconds == 5);
+    CHECK(w.desk->done(kStudio, "Stopped.", {})["round"].str() == "r1");
+    w.desk->propose(w.dialsAsk("b"));
+    w.run();
+    CHECK(w.values[0] == 0.6 && w.view.editing && !w.view.graceSeconds);
+}
+
+void hiddenStatus()
+{
+    World w;
+    w.going = say("a menu is open in Cubase");
+    w.desk->propose(w.dialsAsk("hidden"));
+    CHECK(!w.isOpen() && w.view.permission.working && w.view.workHint.empty());
+    w.values[0] = .3;       // it changed after the check and before the write
+    w.going.clear();
+    w.run();
+    CHECK(!w.isOpen() && !w.view.permission.working && w.view.failed);
+    w.now += 5100;
+    w.desk->tick();
+    CHECK(!w.view.failed);
+    w.going = say("a menu is open in Cubase");
+    w.desk->propose(w.dialsAsk("stop"));
+    w.desk->stop({}, "stop");
+    w.going.clear();
+    w.run();
+    CHECK(!w.view.failed && !w.view.permission.working);
+}
+
 void howFarItIs()
 {
     World w;
     w.desk->showPanel();
     w.going = say("a menu is open in Cubase");
-    w.desk->propose(w.dialsAsk("a", { 0, 1 }));
+    auto ask = w.dialsAsk("a", { 0, 1 });
+    ask.hint = "Adjusting the mix";
+    w.desk->propose(std::move(ask));
     w.going.clear();
     w.step();
     w.step();
-    CHECK(w.view.permission.what == "Change 1 of 2: Mix, Comp on Vox");
+    CHECK(w.view.permission.what == "Change 1 of 2: Mix, Comp on Vox" && w.view.workHint == "Adjusting the mix");
     w.run();
     w.desk->propose(w.dialsAsk("b", { 2 }));
+    CHECK(w.view.workHint.empty());
     CHECK(w.view.permission.what == "Mix, Comp on Vox" && w.view.permission.who == "Studio");
     w.run();
-    CHECK(!w.view.permission.working && w.lines() == "Softer: Working | ");
+    CHECK(!w.view.permission.working && w.view.workHint.empty() && w.lines() == "Softer: Working | ");
     CHECK(w.desk->done(kStudio, "Softer now.", {})["changes"].intOr(0) == 3);
+    CHECK(!w.view.editing && w.view.graceSeconds == 5);
+    w.now += 4100;
+    w.desk->tick();
+    CHECK(w.view.graceSeconds == 1);
+    w.now += 900;
+    w.desk->tick();
+    CHECK(w.view.graceSeconds == 0);
     w.desk->open(1);
     CHECK(w.view.opened->summary == "Softer now." && w.view.opened->totals == "3 parameters changed" && w.view.opened->line.about.find(", 3 changes, Studio") != std::string::npos);
     w.desk->open(0);
@@ -55,8 +118,13 @@ void doneTooEarly()
     w.desk->propose(w.dialsAsk("a", { 0, 1 }));
     const Json r = w.desk->done(kStudio, "s", {});
     CHECK(r["running"].boolOr(false) && r["outcome"].str() == "working");
+    CHECK(w.view.editing && !w.view.graceSeconds);
     w.run();
+    CHECK(!w.view.editing && w.view.graceSeconds == 5);
     CHECK(w.values[1] == 0.7 && w.view.rounds[0].state == "Done");
+    w.desk->propose(w.dialsAsk("next", { 2 }));
+    w.run();
+    CHECK(w.view.editing && !w.view.graceSeconds);
 }
 
 void eachProjectItsOwn()
@@ -231,6 +299,9 @@ void madeAndRemovedInOneRound()
 void deskPanelTests()
 {
     paintedFirst();
+    oneAudioCheck();
+    stopWhileAllowed();
+    hiddenStatus();
     howFarItIs();
     doneTooEarly();
     eachProjectItsOwn();

@@ -1,3 +1,4 @@
+#include "cunductor/insert_order.h"
 #include "chain_world.h"
 
 using namespace cunductor;
@@ -29,6 +30,31 @@ void adds()
     for (int i = 0; i < 16; ++i)
         if (!s.cubase.device(vox, i)) s.cubase.addInsert(vox, i, "Echo");
     CHECK(s.refused("[" + add(t, "Echo") + "]") == "no_slot: All 16 insert slots of the track are in use.");
+}
+
+// A matching name and preset in the same slot can belong to a different instance.
+void anotherInstance()
+{
+    for (const bool moved : { false, true }) {
+        ChainWorld s;
+        const uint64_t vox = s.cubase.addTrack(C::kAudio, "Vox");
+        const uint64_t channel = s.cubase.track(vox)->channel;
+        s.run("[" + add(s.track("Vox"), "Echo") + "]");
+        const uint64_t first = s.cubase.device(vox, 0)->id;
+        if (moved)
+            CHECK(host::moveInsert(channel, 0, 1, first, false).how == host::ChainWritten::How::Done);
+        else
+            CHECK(host::removePlugin(channel, 0, first).how == host::ChainWritten::How::Done);
+        s.settle();
+        const auto other = host::loadPlugin(channel, 0, { "ID Echo", 0 });
+        CHECK(other.how == host::ChainWritten::How::Done && other.device && other.device != first);
+        s.settle();
+        s.putBack();
+        CHECK(s.cubase.device(vox, 0) && s.cubase.device(vox, 0)->id == other.device);
+        CHECK(s.stepState(0) == "changed_since");
+        CHECK(s.step(0)["why"].str() == "A different instance of \"Echo\" is in the slot now.");
+        if (moved) CHECK(s.cubase.device(vox, 1) && s.cubase.device(vox, 1)->id == first);
+    }
 }
 
 void replacesAndRemoves()
@@ -172,6 +198,7 @@ void switches()
 void insertTests()
 {
     adds();
+    anotherInstance();
     replacesAndRemoves();
     bypasses();
     switches();

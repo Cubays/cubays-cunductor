@@ -96,6 +96,14 @@ int partsGlue(const CuHost*, const CuArrPartId* ids, int count, CuArrPartId* out
         return CU_ARR_OK;
     });
 }
+void share(uint64_t id, uint64_t copy)
+{
+    FakeCubase::Part &from = *F->part(id), &to = *F->part(copy);
+    if (!from.same) from.same = F->nextObject++;
+    to.same = from.same;
+    to.notes = from.notes;
+    for (auto& [n, note] : to.notes) note.start += to.start - from.start;
+}
 int partRepeat(const CuHost* h, CuArrPartId id, int times, double every, int shared, CuArrPartId* ids)
 {
     const auto* from = F->part(id);
@@ -107,12 +115,15 @@ int partRepeat(const CuHost* h, CuArrPartId id, int times, double every, int sha
         if (t.parts.count(id)) on = t.handle;
     for (int i = 0; i < times; ++i) {
         if (const int s = copyOne(h, id, handle(on), start + by * (i + 1), &ids[i])) return s;
-        if (!shared) continue;
-        FakeCubase::Part& source = *F->part(id);
-        if (!source.same) source.same = F->nextObject++;
-        F->part(ids[i])->same = source.same;
+        if (shared) share(id, ids[i]);
     }
     return CU_ARR_OK;
+}
+int partCopyShared(const CuHost* h, CuArrPartId id, CuTrack t, double start, CuArrPartId* out)
+{
+    const int s = copyOne(h, id, t, start, out);
+    if (s == CU_ARR_OK) share(id, *out);
+    return s;
 }
 
 } // namespace
@@ -123,6 +134,7 @@ void fakePieces(CuArrangeApi& a)
     a.partCut = partCut;
     a.partsGlue = partsGlue;
     a.partRepeat = partRepeat;
+    a.partCopyShared = partCopyShared;
 }
 
 } // namespace cunductor::host

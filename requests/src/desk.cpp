@@ -139,6 +139,7 @@ Json Desk::propose(Ask ask)
     const edit::Receipt& r = *book_.peek(p.id);
     const uint64_t round = k.round = rounds_.join(ask.client, r.project, title, out_.host.steadyMs(), out_.host.wallMs()).id;
     out_.log("task " + p.id + ": " + std::to_string(r.steps.size()) + " step(s), round " + std::to_string(round));
+    workHint_ = std::move(ask.hint);
     task_ = p.id;
     remember(std::move(k));
     want(Want::Apply, round);
@@ -212,6 +213,9 @@ void Desk::stopped()
     out_.log("the user clicked Stop");
     if (going() && !backwards_) {
         if (Kept* k = byId(task_); k && book_.stop(k->id) == edit::Refusal::None) k->cause = Cause::StoppedByUser;
+        // In Go ahead there is no one-round permission for takeBack() to close.
+        if (const Round* r = rounds_.find(round_); r && r->open && rounds_.mode() == Mode::GoAhead)
+            rounds_.finish(r->client, {}, {});
     } else {
         book_.windUp();
     }
@@ -260,7 +264,7 @@ std::vector<uint64_t> Desk::roundsOf(const std::vector<std::string>& tasks) cons
     return rounds;
 }
 
-void Desk::putBack(uint64_t round) { beginBack(round, false, { !out_.watchesHim(), {} }); }
+void Desk::putBack(uint64_t round) { beginBack(round, false, {}); }
 
 void Desk::beginBack(uint64_t round, bool client, Agreed agreed)
 {
@@ -281,6 +285,10 @@ void Desk::openPlugin(uint64_t change)
 
 void Desk::want(Want w, uint64_t round)
 {
+    failedUntil_ = 0;
+    if (!editing_) out_.editingRound(true);
+    editing_ = true;
+    graceUntil_ = 0;
     want_ = w;
     wantedAt_ = out_.host.steadyMs();
     round_ = round;
@@ -306,7 +314,12 @@ void Desk::tick()
     }
     refresh();
     if (lost_ && bringBack() && next < 0) next = kLookAgainMs;
-    if (next < 0 && (out_.panel.isOpen() || rounds_.watching() || framing())) next = kWatchMs;
+    if (next < 0 && (failedUntil_ > out_.host.steadyMs() || out_.panel.isOpen() || rounds_.watching() || framing())) next = kWatchMs;
+    if (graceUntil_) {
+        const int64_t left = graceUntil_ - out_.host.steadyMs();
+        const int delay = left > 0 ? int((left - 1) % 1000) + 1 : 1;
+        if (next < 0 || next > delay) next = delay;
+    }
     if (next >= 0) out_.callMeIn(next);
 }
 
@@ -355,6 +368,9 @@ int Desk::drive()
         out_.log("round " + std::to_string(round_) + ": " + codeOf(outcomeOf(stateOf(*r))));
     } else if (Kept* k = byId(task_)) {
         const Json result = resultOf(*k);
+        const std::string& state = result["state"].str();
+        if (k->cause == Cause::None && (state == "refused" || state == "stopped" || result["reason"].str() == "not_all"))
+            failedUntil_ = out_.host.steadyMs() + 5000;
         k->made.resize(k->ids.size());
         for (size_t i = 0; i < k->ids.size(); ++i)
             if (k->ids[i]) k->made[i] = k->ids[i]();
@@ -398,8 +414,10 @@ bool Desk::look(const Kept& k)
 
 void Desk::projectChanged()
 {
+    failedUntil_ = 0;
     if (closed_) return;
     const uint64_t active = out_.host.activeProject();
+    if (audioCheckProject_ != active) audioCheckProject_ = 0;
     const Round* on = want_ == Want::Nothing ? nullptr : rounds_.find(round_);
     // It was meant for then, so another project ends it. Without one it waits.
     if (on && on->project != active && (active || !out_.comesBack(on->project))) {
@@ -431,6 +449,7 @@ void Desk::shutdown()
         }
     }
     book_.shutdown();
+    if (editing_) out_.editingRound(false);
     if (k) {
         const edit::Receipt& r = *receiptOf(*k);
         Json result = taskResult(r, Cause::None, {});

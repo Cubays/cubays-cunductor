@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace cunductor::host {
 
@@ -31,6 +32,21 @@ struct Copies {
     bool operator==(const Copies&) const = default;
 };
 Copies copiesOf(uint64_t part);
+
+// Which parts those are. Cubays only counts them: they are the ones that hold the very same notes, so one without notes finds none, and
+// one in a version of its track that is not active is not found.
+class SharedParts {
+public:
+    SharedParts();
+    bool next();                                // looks through one more track; false = that was all
+    std::vector<uint64_t> of(uint64_t part);    // the others, from the top
+
+private:
+    std::vector<uint64_t> tracks_;
+    size_t at_ = 0;
+    struct One { uint64_t part; int notes; uint64_t first = 0; };       // its first note, once it was asked for
+    std::vector<One> all_;
+};
 
 std::optional<int> expressionNotes(uint64_t part);      // how many of its notes have Note Expression, articulations not counted (see expression.h); none = it cannot be told
 

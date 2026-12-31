@@ -129,7 +129,39 @@ void hisWhileItWaits()
     CHECK(!s.cubase.track("Bass") && !(*s.w.desk->history("r1", false)).has("why"));
 }
 
-// The Edit History has no row for a fader or a plug-in: what he set on a track of ours goes with it, and he is told.
+// A fader or plug-in edit has no row of its own in the Edit History. Keep the channel it belongs to.
+void keepLaterMixEdits()
+{
+    SongWorld s;
+    s.run("[{'kind':'track.create','type':'audio','name':'Unused'},{'kind':'track.create','type':'audio','name':'Lead','as':'$a'},{'kind':'mix.set','track':'$a','volume':'-6'}]");
+    s.w.finish();
+    const uint64_t lead = s.cubase.track("Lead")->handle;
+    s.cubase.channel(lead).volume = 0.2;
+    s.cubase.turn();
+    s.w.desk->goBack(kStudio, "r1");
+    s.w.run();
+    const Json result = *s.w.desk->backResult("r1");
+    CHECK(!s.cubase.track("Unused") && s.cubase.track("Lead") && s.cubase.channel(lead).volume == 0.2);
+    CHECK(result["went_back"].intOr(-1) == 1 && result["held_back"].items().size() == 2 && !result.has("went_too"));
+
+    s.w.desk->goBack(kStudio, "r1");
+    s.w.run();
+    CHECK(s.cubase.track("Lead") && s.cubase.channel(lead).volume == 0.2);
+    s.w.desk->goBack(kStudio, "r1", { true, {} });
+    s.w.run();
+    CHECK(!s.cubase.track("Lead"));
+
+    SongWorld panel;
+    panel.run("[{'kind':'track.create','type':'audio','name':'Bass'}]");
+    panel.w.finish();
+    panel.cubase.addInsert(panel.cubase.track("Bass")->handle, 0, "Echo");
+    panel.cubase.turn();
+    panel.w.desk->putBack(1);
+    panel.w.run();
+    CHECK(panel.cubase.track("Bass") && !(*panel.w.desk->history("r1", false)).has("went_too"));
+}
+
+// With explicit consent the extra edits go too, and the receipt lists them.
 void hisGoesAlong()
 {
     SongWorld s;
@@ -141,7 +173,7 @@ void hisGoesAlong()
     s.cubase.addInsert(keys, 0, "Echo");
     s.cubase.channel(bass).volume = 60;
     s.cubase.turn();
-    s.w.desk->putBack(1);
+    s.w.desk->goBack(kStudio, "r1", { true, {} });
     s.w.run();
     CHECK(!s.cubase.track("Keys") && !s.cubase.track("Bass"));
     s.w.desk->open(1);
@@ -158,7 +190,7 @@ void hisGoesAlong()
     late.run(kBass);
     late.w.finish();
     late.cubase.channel(late.cubase.track("Bass")->handle).volume = 60;
-    late.w.desk->putBack(1);
+    late.w.desk->goBack(kStudio, "r1", { true, {} });
     late.w.run();
     late.run(kKeys);
     late.w.finish();
@@ -176,7 +208,7 @@ void hisGoesAlong()
         more.w.finish();
         more.cubase.track("Bass")->more = Answer::Yes;
         more.cubase.track("Bass")->moreAt = h.at;
-        more.w.desk->putBack(1);
+        more.w.desk->goBack(kStudio, "r1", { true, {} });
         more.w.run();
         more.w.desk->open(1);
         CHECK(!more.cubase.track("Bass") && more.w.view.opened->message == h.text);
@@ -269,6 +301,7 @@ void roundBackTests()
     refusedWhileOpen();
     valuesFirst();
     hisWhileItWaits();
+    keepLaterMixEdits();
     hisGoesAlong();
     theRows();
 }

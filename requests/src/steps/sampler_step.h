@@ -16,6 +16,7 @@ struct SampleChange {
     ThingRef track;
     std::string file, name;         // the whole path, and the file's name
     AudioFile was;                  // as he was told
+    std::shared_ptr<std::string> copied;
     std::string old;                // the file the track plays now; of a new track ""
 };
 std::unique_ptr<edit::Step> sampleStep(SampleChange change, edit::Description what, std::shared_ptr<SongEdit> edit);

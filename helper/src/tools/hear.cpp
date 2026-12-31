@@ -31,6 +31,8 @@ Json schema()
     p.set("track", Json::object().set("type", "string").set("description", "Instead of \"plugin\": any plug-in of this track (t-...)."));
     p.set("hearing", Json::object().set("type", "string").set("description", "Only when an answer said that the user has not moved one yet: its \"hearing\", instead of \"plugin\" or \"track\"."));
     p.set("stop", Json::object().set("type", "boolean").set("description", "With \"hearing\": true ends it."));
+    p.set("hint", Json::object().set("type", "string").set("maxLength", 64).set("description",
+        "Optional short instruction shown beside the plug-in or track in Cubase while waiting. On the first call only, in the user's language. Name the control or purpose, e.g. Turn the cutoff knob once."));
     p.set("instance", instanceProperty());
     return Json::object().set("type", "object").set("properties", std::move(p)).set("additionalProperties", false);
 }
@@ -66,7 +68,7 @@ const Tool hear = {
     "cunductor_hear",
     "Cubase: let the user show a control",
     "Finds out which control of a plug-in the user means: they move it once in the plug-in's window, and the answer has the plug-in and the \"parameter\" with its id, name and value now and \"before\". For plug-ins with "
-    "hundreds of parameters, or names that say nothing. Before you call it, ask them in the chat to open the plug-in's window and to turn the control you are to work with: {\"plugin\":\"p-8\"}, or {\"track\":\"t-3\"} for any plug-in of a track. "
+    "hundreds of parameters, or names that say nothing. Ask them to open the plug-in window. Use hint to tell them which control to move: {\"plugin\":\"p-8\"}, or {\"track\":\"t-3\"} for any plug-in of a track. "
     "It waits up to 45 seconds; when the answer says that nothing was moved yet, call it again with \"hearing\". It ends by itself after three minutes. It changes nothing and assigns no Quick Control; the one control counts that is moved first.",
     Tool::Effect::Harmless,
     schema,

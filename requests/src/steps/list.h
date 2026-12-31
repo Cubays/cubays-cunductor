@@ -229,6 +229,7 @@ MadeStep audioUnprocess(const Json& args, TaskDraft& draft);
 MadeStep audioCrossfade(const Json& args, TaskDraft& draft);
 MadeStep audioDelete(const Json& args, TaskDraft& draft);
 MadeStep audioGlue(const Json& args, TaskDraft& draft);
+MadeStep audioKeep(const Json& args, TaskDraft& draft);
 MadeStep audioRender(const Json& args, TaskDraft& draft);
 MadeStep audioExport(const Json& args, TaskDraft& draft);
 MadeStep controllersWrite(const Json& args, TaskDraft& draft);

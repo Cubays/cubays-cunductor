@@ -24,26 +24,6 @@ void runsInOrder()
     CHECK(rig.get().state == State::Done && written(all) == 3 && !rig.get().failedStep);
 }
 
-void nothingChangesAfterShown()
-{
-    Rig rig;
-    auto all = scripts({ "a", "b" });
-    rig.propose(all);
-    all[1]->what.count = 500;
-    CHECK(rig.get().shown.steps[1].what.count == 1 && rig.get().shown.tallies[0].count == 2);
-    CHECK(rig.apply() == Refusal::ChangedAfterShown);
-    CHECK(written(all) == 0 && rig.get().state == State::Refused && rig.get().failedStep == 1u);
-
-    Rig mid;  // and not while it runs either
-    auto two = scripts({ "a", "b" });
-    two[0]->duringWrite = [&] { two[1]->what.target = { "Lead" }; };
-    mid.propose(two);
-    mid.apply();
-    CHECK(two[0]->written == 1 && two[1]->written == 0);
-    CHECK(mid.get().state == State::Stopped && mid.get().refusal == Refusal::ChangedAfterShown);
-    CHECK(mid.get().shown.steps[1].what.target[0] == "b");
-}
-
 void allCheckedBeforeTheFirstWrite()
 {
     Rig rig;
@@ -89,10 +69,6 @@ void laterSteps()
     all[2]->what.needs = { 0 };  // says Go, but what it is built on is not there yet
     all[0]->duringWrite = [&] { all[1]->go = { Check::Verdict::Go, Refusal::None, {} }; };
     CHECK(rig.propose(all).refusal == Refusal::None);
-    const Summary shown = rig.get().shown;
-    CHECK(!shown.steps[0].checkedInPart && shown.steps[0].unchecked.empty());
-    CHECK(shown.steps[1].checkedInPart && shown.steps[1].unchecked == "whether the new track takes notes");
-    CHECK(shown.steps[2].checkedInPart && !shown.steps[2].unchecked.empty());
     rig.apply();
     CHECK(rig.get().state == State::Done);
 
@@ -482,7 +458,6 @@ void pumpFromInsideAStep()
 void taskTests()
 {
     runsInOrder();
-    nothingChangesAfterShown();
     allCheckedBeforeTheFirstWrite();
     checkedAgainRightBeforeItsWrite();
     laterSteps();

@@ -2,6 +2,54 @@ English | [简体中文](CHANGELOG.zh-CN.md) | [繁體中文](CHANGELOG.zh-TW.md
 
 # Changelog
 
+## 0.8.0 - 2026-12-31
+
+### Changed
+- Require Cubays 1.3.0 or later
+- Read Cubase’s histories on request and group repeated changes. A time marker shows which changes occurred during an AI task. It does not identify who made them.
+
+### Added
+- **Spectrum**: compare frequency bands across tracks from one of the last 16 previews, by bar, beat or milliseconds
+- Click **Check audio paths** to ask the AI on its next call to report temporary audio references and plug-in paths it cannot verify
+- Let the AI watch the level of the main output, or of the tracks you name, while you play the song, and tell you from which bar and beat to which it went over 0 dB, by how much and how often. It never plays or stops the song for that
+- Let the AI put shared copies of a MIDI part onto several other tracks in one step, so one line plays on all of them and a note is corrected once. It sees with which parts a part is shared, and says where else a change shows
+
+### Fixed
+- Refuse to copy a MIDI part between a track that counts in bars and one that counts in seconds, and say what to do instead: its notes had moved after saving and opening the project
+
+## 0.7.6 - 2026-12-29
+
+### Fixed
+- MixConsole changes from the assistant loading a sample, adjusting sampler settings or restoring a sound no longer appear as your manual edits.
+
+## 0.7.5 - 2026-12-29
+
+### Added
+- Keep an exact preview or an individual track with audio.keep, without rendering again. Listening and comparison now use listen_id instead of temporary file paths.
+
+## 0.7.4 - 2026-12-29
+
+### Changed
+- By default, rendered WAV files stay in the project’s Audio/Cunductor folder. Only listening and analysis use temporary files.
+
+## 0.7.3 - 2026-12-29
+
+### Fixed
+- Sampler Tracks now load temporary Cunductor renders from a copy in the project's Audio folder, so clearing the render cache no longer silences them. External samples keep their original paths.
+
+## 0.7.2 - 2026-12-29
+
+### Added
+- The panel and the Cubays tab show a grey light when idle, pulsing blue while working, yellow when waiting for a control, orange for permission and red on failure. An AI client can supply a short message while it works. Without one the panel shows “Working…”.
+
+## 0.7.1 - 2026-12-28
+
+### Changed
+- Show the task title beside the current step in the Cunductor panel
+
+### Added
+- Highlight the plug-in or track in yellow when the AI needs you to move a control. It can add a short hint
+
 ## 0.7.0 - 2026-12-25
 
 ### Changed

@@ -39,7 +39,6 @@ struct Outside {
     std::function<bool()> sharing;                      // see host::sharing
     std::function<bool()> goesAhead;                    // see host::goesAhead
     std::function<void(bool on)> setGoesAhead;
-    std::function<bool()> watchesHim;                   // see host::watchesHim
     std::function<Words()> notNow;                      // see host::notNow
     std::function<Words()> undoNotNow;                  // see host::undoNotNow
     std::function<std::string()> projectName;           // of the active one
@@ -54,6 +53,8 @@ struct Outside {
     std::function<bool()> marksWanted;                  // see host::marksWanted
     std::function<void(const host::Marked&)> showTracks;        // see host::selectTracksOf
     std::function<std::string()> editsAt;               // see host::editsAt
+    std::function<std::string()> waitsFor;              // see hearingWaitsFor
+    std::function<void(bool)> editingRound = [](bool) {};
 };
 
 struct Ask {
@@ -61,6 +62,7 @@ struct Ask {
     uint64_t content = 0;                               // of everything it asked for
     Client client;
     edit::Task task;
+    std::string hint;
     std::vector<Json> asked;                            // per step: what the client sent, for its history; may be empty
     std::vector<std::function<void()>> open;            // per step: opens the plug-in's window; may be empty
     std::vector<std::function<std::string()>> ids;      // per step: the id of what it has made; may be empty
@@ -80,8 +82,7 @@ std::optional<Json> nothingToDo(const Ask& ask);
 
 std::vector<std::string> folded(const std::vector<std::string>& titles);
 
-// What he has agreed to beforehand or when he was told what stays: this goes back although he has changed it since. All of it when
-// he does not want his changes watched.
+// What he has agreed to beforehand or when he was told what stays: this goes back although he has changed it since.
 struct Agreed {
     bool everything = false;                            // of the round
     std::vector<int64_t> changes;                       // or these, by their number in the round's history
@@ -135,10 +136,12 @@ public:
     void putBack(uint64_t round);
     void openPlugin(uint64_t change);
     void showTracks(uint64_t round);                    // selects them and scrolls to the first
+    void toggleAudioCheck();
+    bool takeAudioCheck();
     void clearMarks();                                  // until the next task
     void panelLost();
     void panelSeen();                                   // the tab has come on the screen
-    void showPanel();                                   // from the key command
+    void showPanel(bool forControl = false);             // key command or a request to move a control
 
     void tick();
     void projectChanged();
@@ -237,8 +240,13 @@ private:
     Words backRefused_;                                 // why the last Put back did not begin, for round_
     std::string backReason_, backRow_;                  // ... in one word for the client; for "not_on_top" with the row in the Edit History
     Words waitingFor_;
+    std::string workHint_;
+    bool editing_ = false;
+    int64_t graceUntil_ = 0;
+    int64_t failedUntil_ = 0;
     bool waited_ = false;                               // Cubase was in the middle of something at the last turn
     std::string rowsWere_;
+    uint64_t audioCheckProject_ = 0;
     uint64_t marksOf_ = 0;                              // the round whose things have frames, 0 = none, or this core has none
     uint64_t marksAfter_ = 0;                           // the last task he has cleared them after
     host::Marked marked_;                               // what has one now

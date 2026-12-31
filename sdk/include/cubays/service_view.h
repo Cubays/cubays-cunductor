@@ -119,6 +119,10 @@ typedef struct CuViewApi {
      * also when there is no range; 0: no Key Editor is open. Of several editors one is told, before all one with a range. The
      * Drum, Score, List and In-Place Editor are not looked at. */
     int (*editorRange)(CuViewRange* out, CuArrPartId* parts, int cap, int* count);
+    /* For a mod that is in a Key Editor already, with a hook or a popup: the parts that an edit in this one changes, the active one
+     * first. `view`: its event display. Writes up to `cap` ids and returns how many there are; 0: it is no open Key Editor of the
+     * active project. Or a CuViewStatus below 0. */
+    int (*editorParts)(CuView view, CuArrPartId* parts, int cap);
 } CuViewApi;
 
 /* The service table, or NULL: the core is older, or nothing of it works on this Cubase build. */
@@ -156,7 +160,8 @@ CU_SERVICE_LAYOUT_CHECK(offsetof(CuViewApi, selectTracksAsClicked) == 112, "CuVi
 CU_SERVICE_LAYOUT_CHECK(offsetof(CuViewApi, scrollTo) == 120, "CuViewApi: scrollTo moved");
 CU_SERVICE_LAYOUT_CHECK(offsetof(CuViewApi, selectedRange) == 128, "CuViewApi: selectedRange moved");
 CU_SERVICE_LAYOUT_CHECK(offsetof(CuViewApi, editorRange) == 136, "CuViewApi: editorRange moved");
-CU_SERVICE_LAYOUT_CHECK(sizeof(CuViewApi) == 144, "CuViewApi: v1 size changed");
+CU_SERVICE_LAYOUT_CHECK(offsetof(CuViewApi, editorParts) == 144, "CuViewApi: editorParts moved");
+CU_SERVICE_LAYOUT_CHECK(sizeof(CuViewApi) == 152, "CuViewApi: v1 size changed");
 
 #ifdef __cplusplus
 } /* extern "C" */

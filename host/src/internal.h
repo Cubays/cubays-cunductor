@@ -17,6 +17,8 @@ bool startTimer();
 void stopTimer();
 
 void startMixer(const CuHost* h);
+void startMeters(const CuHost* h);         // first: the core has its hook from then on, before any of ours
+void stopMeters();
 void startChain(const CuHost* h);
 void startModulation(const CuHost* h);      // after startChain
 void startQuickControls(const CuHost* h);
@@ -46,6 +48,7 @@ void startPointing(const CuHost* h);
 void startSharing();
 void settingChanged(const char* key);
 
+std::string cubasesWord(const char* english);           // in the language it shows, "" = it cannot say
 // uiLanguage: what Cubays says. windows: the LANGID of its own language.
 Language languageFor(const std::string& uiLanguage, const std::string& wordForJapanese, uint16_t windows);
 

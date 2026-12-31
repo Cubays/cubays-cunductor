@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "cunductor/meters.h"
 #include "cunductor/pattern.h"
 #include "cunductor/routing.h"
 #include "cunductor/unseen.h"
@@ -29,11 +30,13 @@ public:
         std::map<std::pair<int, int>, std::vector<std::pair<double, double>>> curves;       // by CuExprKey: place in the note, value
         double release = 0;
         std::set<std::string> marks;        // articulations of its own, by the name in the map
+        bool operator==(const Note&) const = default;
     };
     struct Direction {                      // CuExprDirection
         double at;
         std::string name;                   // "" = the group ends here
         int group = 0;
+        bool operator==(const Direction&) const = default;
     };
     struct Articulation {
         std::string name, text;
@@ -57,11 +60,13 @@ public:
         int kind = 1, number = 0, channel = 0;
         uint32_t flags = 0;
         float x = 0.5f, y = 0.5f, weight = 1;
+        bool operator==(const Controller&) const = default;
     };
     struct Point {                          // CuAutoPoint
         double at, value;
         uint32_t flags = 0;
         float x = 0.5f, y = 0.5f, weight = 1;
+        bool operator==(const Point&) const = default;
     };
     struct Curve {                          // of the channel of a track, or of a parameter of a plug-in on it
         int kind = 1;                       // CuAutoKind
@@ -84,7 +89,8 @@ public:
         int expression = 0;                 // notes with note expression
         std::string inside;                 // whatever else he can do in it: only the print shows it
         std::vector<Direction> directions;
-        uint64_t same = 0;                  // the shared copies of one part have the same number here; their notes do not follow each other
+        uint64_t same = 0;                  // the shared copies of one part have the same number here, and the same notes
+        bool operator==(const Part&) const = default;
     };
     struct Audio {                          // CuAudioEvent: an audio event, or a part with events in it
         double start, end;
@@ -103,6 +109,7 @@ public:
             double at, db;
             float x, y, weight;
             uint32_t flags;
+            bool operator==(const Point&) const = default;
         };
         std::vector<Point> drawn;           // its volume curve
         std::vector<std::pair<double, double>> shapes[2];   // of the fade in and out; empty = a straight line
@@ -113,11 +120,13 @@ public:
             std::string algorithm, name;
             std::vector<std::pair<double, double>> points;
             uint32_t flags = 0;
+            bool operator==(const Process&) const = default;
         };
         std::vector<Process> processes;
         uint64_t version = 0;               // of the clip: those of one file and one version show the same
         bool part = false;
         std::map<uint64_t, Audio> inside;
+        bool operator==(const Audio&) const = default;
     };
     struct KeptAudio {                      // CuAudioKept
         Audio is;
@@ -300,8 +309,6 @@ public:
         uint32_t hangs = 0;                 // further CU_CHAIN_SLOT_* of what hangs on it
         std::string state = "init", preset; // its settings
         bool silent = false;                // it does not give them
-        double readMs = 1;                  // so long it takes
-        int prints = 0;                     // how often it was asked for its preset
         bool reads = false, writes = false; // its automation switches
         std::vector<Param> params = {};     // instead of the one parameter
         int sideBus = 0;                    // Cubase's number for its side-chain input, another one each time it is loaded; 0 = it has none
@@ -399,8 +406,6 @@ public:
     int clock = 3600;                       // the second of the day
     bool mixerHistoryRuns = false;          // the core's service was asked for
     bool noHistory = false, historyFails = false;       // the first from the next start of the host piece on
-    int valueMs = 0;                        // so long each of these takes
-    int valuesAsked = 0;                    // reads of a mute and solo, and of a plug-in's settings
     void moved(std::vector<MixMove> moves);
     void fader(uint64_t track, double db);  // his own hand
     void undoMix();
@@ -528,6 +533,15 @@ public:
 
     // What the output list of every MIDI track offers: the first is "Not Connected".
     std::vector<std::pair<uint32_t, std::string>> midiOutputs = { { 0, "" }, { 1, "Keyboard DAW" }, { 48, "01. Current - MIDI Input" }, { 50, "02. Serum 2 - Event Input" } };
+    // The meters: what a channel has shown, put there by the test, and what is watched.
+    struct Meter { double highest = -255; std::vector<Over> overs; int dropped = 0; bool beforeFader = false; };
+    std::map<uint64_t, Meter> meters;
+    std::vector<uint64_t> watched;
+    int watchState = 0;                     // CuMeterWatchState; 0 = none yet
+    double watchLimit = 0;
+    bool secondOutput = false;              // channel 2 is "Stereo Out 2"
+    bool noMeters = false;                  // the service is not there, from the next start of the host piece on
+    std::vector<std::string> servicesAsked; // by name, in this order
     bool noStrip = false;                   // the EQ, the channel strip and side-chains are not there, from the next start of the host piece on
     bool noMoves = false;                   // ... moving inserts and MIDI outputs are not there, from the next start of the host piece on
     // The view service. Parts and notes say themselves whether they are selected.

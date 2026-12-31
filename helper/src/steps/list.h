@@ -83,6 +83,7 @@ Json audioCrossfade();
 Json audioDelete();
 Json audioGlue();
 Json audioRender();
+Json audioKeep();
 Json audioExport();
 Json controllersWrite();
 Json expressionWrite();

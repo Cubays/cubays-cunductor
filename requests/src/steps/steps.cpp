@@ -1,5 +1,11 @@
+#include <algorithm>
+#include <iterator>
+#include <string_view>
+
 #include "cunductor/plugin_state.h"
+#include "cunductor/unseen.h"
 #include "list.h"
+#include "shared_read.h"
 
 namespace cunductor::requests {
 namespace {
@@ -79,6 +85,7 @@ const struct {
     { "audio.delete", audioDelete },
     { "audio.glue", audioGlue },
     { "audio.render", audioRender },
+    { "audio.keep", audioKeep },
     { "audio.export", audioExport },
     { "controllers.write", controllersWrite },
     { "expression.write", expressionWrite },
@@ -92,6 +99,22 @@ const struct {
     { "bars.copy", barsCopy },
     { "command.run", commandRun },
 };
+
+// These write into a part, and with it into its shared copies.
+constexpr std::string_view kIntoPart[] = { "notes.write", "notes.change", "notes.delete", "controllers.write", "expression.write", "articulation.set" };
+
+// The client hears where else that shows. Their one warning is that the part is shared, see HeardIn: without it nothing is looked for.
+void tellShared(MadeStep& made, const Json& args, TaskDraft& draft)
+{
+    const Words warning = made.step ? made.step->describe().warning : Words();
+    const Meant part = warning.empty() ? Meant{} : partMeant(args["part"].str(), draft);
+    if (!part.thing || part.thing->made) return;
+    const auto shared = draft.shared<host::SharedParts>();
+    while (shared->next()) {}
+    if (made.notes.isNull()) made.notes = Json::object();
+    if (const std::vector<uint64_t> others = shared->of(part.thing->handle); !others.empty()) made.notes.set("shared_with", sharedResult(others, draft.tracks()));
+    else made.notes.set("warning", warning.en());
+}
 
 } // namespace
 
@@ -126,7 +149,11 @@ MadeStep makeStep(const Json& args, TaskDraft& draft)
     if (draft.step && command != draft.commands) return noStep("bad_step", kOnlyCommands);
     draft.commands = command;
     for (const auto& k : kKinds)
-        if (args["kind"].str() == k.kind) return k.make(args, draft);
+        if (args["kind"].str() == k.kind) {
+            MadeStep made = k.make(args, draft);
+            if (std::find(std::begin(kIntoPart), std::end(kIntoPart), args["kind"].str()) != std::end(kIntoPart)) tellShared(made, args, draft);
+            return made;
+        }
     return noStep("unknown_kind", "This Cunductor has no step of that kind.");
 }
 

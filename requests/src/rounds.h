@@ -60,6 +60,7 @@ public:
     void projectChanged(uint64_t active);
     // Closes what nobody ends. `works`: a task of this client is still on its way.
     void tick(int64_t now, const std::function<bool(uint32_t process)>& alive, const std::function<bool(uint32_t process)>& works);
+    bool anyOpen() const;
     bool watching() const { return allowed_ || asked_ || anyOpen(); }
 
     Permission permission() const;                  // without `working`
@@ -81,7 +82,6 @@ private:
         int64_t atMs = 0;
     };
 
-    bool anyOpen() const;
     Round* openOf(uint32_t process);
     void close(Round& r, const char* why);
 

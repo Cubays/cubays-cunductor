@@ -10,6 +10,8 @@
 #include <memory>
 
 #include "cunductor/chain.h"
+#include "cunductor/clean_text.h"
+#include "desk_live.h"
 #include "cunductor/host.h"
 #include "cunductor/mixer.h"
 #include "cunductor/quick_control.h"
@@ -49,25 +51,31 @@ Reply begin(const Json& args)
     if (plugin.empty() == track.empty()) return no("bad_request", "it needs \"plugin\" or \"track\"");
     if (const std::string why = host::quickControlsMissing(); !why.empty()) return no("unavailable", why);
     std::vector<uint64_t> plugins;
+    std::string name;
     if (!plugin.empty()) {
         host::ParameterPlace p;
         if (const host::Found f = host::findPlugin(plugin, p); f != host::Found::Yes) return notThere(f);
         plugins = { p.plugin };
+        name = p.pluginName;
     } else {
         uint64_t handle = 0;
         if (const host::Found f = host::findTrack(track, handle); f != host::Found::Yes) return notThere(f);
+        if (const std::optional<host::Track> t = host::readTrack(handle)) name = t->name;
         const uint64_t channel = host::channelOf(handle);
         for (const int slot : host::pluginSlots(channel))
             if (const std::optional<host::Slot> s = host::readSlot(channel, slot); s && s->device) plugins.push_back(s->device);
     }
-    const std::string id = hearing().begin(plugins);
+    const std::string hint = panel::cleanText(args["hint"].str(), 64);
+    if (!hint.empty()) name += "  ·  AI  " + hint;
+    const std::string id = hearing().begin(plugins, name);
     if (id.empty()) return no("nothing_to_hear", plugin.empty() ? "the track has no plug-in in an insert, as its instrument or as a modulator" : "only an insert, an instrument or a modulator can be heard");
+    if (Desk* desk = liveDesk()) desk->showPanel(true);
     return Reply::good(hearing().told(id));
 }
 
 } // namespace
 
-std::string Hearing::begin(const std::vector<uint64_t>& plugins)
+std::string Hearing::begin(const std::vector<uint64_t>& plugins, const std::string& of)
 {
     end("stopped");
     taken_.reset();
@@ -75,6 +83,7 @@ std::string Hearing::begin(const std::vector<uint64_t>& plugins)
         if (host::hear(p)) plugins_.push_back(p);
     if (plugins_.empty()) return {};
     did_ = "waiting";
+    of_ = of;
     until_ = out_.now() + kWaitMs;
     ++count_;
     host::log("hear: c" + std::to_string(count_) + ", " + std::to_string(plugins_.size()) + " plug-in(s)");
@@ -135,6 +144,7 @@ Json Hearing::told(const std::string& id) const
 
 void useHearing(Hearing::Outside outside) { g_hearing = std::make_unique<Hearing>(std::move(outside)); }
 void tickHearing() { if (g_hearing) g_hearing->tick(); }
+std::string hearingWaitsFor() { return g_hearing ? g_hearing->waitsFor() : std::string(); }
 void dropHearing() { g_hearing.reset(); }
 
 Work hear(const Request& r)

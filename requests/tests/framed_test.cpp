@@ -303,7 +303,11 @@ void withoutTheService()
     s.volume("Vox", "-6");
     s.w.finish();
     s.w.isUp = false;
-    s.later();
+    for (int left = 5; left > 0; --left) {
+        CHECK(s.w.view.graceSeconds == left && s.w.due == 1000 && !s.cubase.framings);
+        s.later();
+    }
+    CHECK(s.w.view.graceSeconds == 0);
     CHECK(!s.cubase.framings && !s.w.view.marks && s.w.due < 0 && s.w.log.find("mark") == std::string::npos && s.w.log.find("frame") == std::string::npos);
     s.w.desk->clearMarks();
     CHECK(!s.cubase.framings);
@@ -337,7 +341,7 @@ void shown()
 // have nothing on a track that could have one: what they write goes, or it lies on no track.
 void everyKindIsFramed()
 {
-    static const std::set<std::string> kNothing = { "part.delete", "track.delete", "audio.delete", "audio.render", "audio.export", "tempo.set", "tempo.write", "signature.set",
+    static const std::set<std::string> kNothing = { "part.delete", "track.delete", "audio.delete", "audio.render", "audio.keep", "audio.export", "tempo.set", "tempo.write", "signature.set",
                                                     "chords.write", "marker.create", "marker.change", "marker.delete", "arranger.create", "arranger.change",
                                                     "arranger.delete" };
     static const std::set<std::string> kSometimes = { "bars.insert", "bars.remove" };        // of the whole song: all that lies behind only moves along

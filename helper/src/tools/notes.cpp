@@ -26,6 +26,11 @@ std::string notesText(const Json& r)
     if (given) s += " Each is [pitch, bar, beat, length in beats, velocity]; a sixth number is the MIDI channel; \"selected\" at its end means the user has that note selected, and notes.write takes the note without it. Cubase calls 36 C1, 48 C2, 60 C3, 72 C4 and 84 C5: name notes to the user that way.";
     if (r["next"].isInt()) s += " For the rest call again with \"first\": " + std::to_string(r["next"].intOr(0)) + ".";
     if (r["more_parts"].isInt()) s += " " + std::to_string(r["more_parts"].intOr(0)) + " more part(s) are left out: narrow it down with \"from_bar\" and \"to_bar\".";
+    for (const Json& p : parts.items())
+        if (p.has("shared_with")) {
+            s += " What is changed in a part with \"shared_with\" changes in the parts named there too.";
+            break;
+        }
     return s + (of.empty() ? "" : " " + of);
 }
 
@@ -74,6 +79,7 @@ const Tool notes = {
     "\"controllers\" of a part says which CC, pitch bend and aftertouch it has, how many points and their range; with \"controller\" also the points, [bar, beat, value, shape]. "
     "\"runs_through\" instead: a ramp with no point in what is read, only its two ends before and behind, [bar, beat, value]. "
     "\"selected\" and \"selected_notes\" say what the user has selected, and such a note ends with \"selected\" in the list; notes.change and notes.delete can take just those notes. "
+    "\"shared_with\" of a part names its shared copies, which have the same notes and controllers on this track or on others; one that comes later in the answer has \"shared_like\" with the part that names them. "
     "\"notes_outside\" of a part counts the notes outside its borders, which are not heard. \"versions\" is there when the track has several Track Versions; only the parts of the active one are read. "
     "\"expression_map\" names the map of the track. With \"expression\": true, \"expression\" of the track has the map's \"articulations\", each \"for\" single \"notes\" or for a \"range\", "
     "the \"expressions\" its instrument offers and the \"maps\" of the project; \"ranges\" of a part says which articulation holds from where to where, and \"played\" lists the notes with "

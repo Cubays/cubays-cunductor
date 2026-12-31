@@ -24,7 +24,6 @@ CuPluginStateView viewOf(const PluginState& s)
 
 std::string pluginId(uint64_t device) { return g_pluginIds.idFor(device); }
 std::string pluginName(uint64_t device) { return plugins::name(device); }
-std::vector<uint64_t> rackInstruments() { return plugins::rackInstruments(); }
 uint64_t trackOfPlugin(uint64_t device) { return device ? (uint64_t)(uintptr_t)plugins::trackOf(device) : 0; }
 bool pluginThere(uint64_t device) { return device && plugins::alive(device); }
 
@@ -34,17 +33,9 @@ KeptState readState(uint64_t device)
     return plugins::readState(device, *kept) ? kept : nullptr;
 }
 
-ChosenPreset readPreset(uint64_t device, size_t most)
-{
-    CuPluginPrint p{ sizeof p };
-    const int status = plugins::statePrint(device, most, p);
-    using S = ChosenPreset::Is;
-    return { status == CU_PSTATE_OK ? S::Read : status == CU_PSTATE_TOO_BIG ? S::TooBig : S::NotGiven, p.presetNameUtf8, p.readMs };
-}
-
 Words writeState(uint64_t device, const PluginState& state)
 {
-    const OwnChange change({ .what = Own::What::Sound, .device = device });
+    const OwnChange change;
     switch (const int status = plugins::writeState(device, viewOf(state))) {
     case CU_PSTATE_OK: return {};
     case CU_PSTATE_NO_DEVICE: return say("the plug-in is not there any more");

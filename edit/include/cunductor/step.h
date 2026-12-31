@@ -73,8 +73,6 @@ enum class Action { Create, Change, Delete };
 struct Along {
     Words       name;
     Value       old;
-
-    bool operator==(const Along&) const = default;
 };
 
 // Everything the user is shown about a step. All of it comes from what the step will really do, never from the client's
@@ -100,8 +98,6 @@ struct Description {
     bool canPutBack = true;  // false = putBack() cannot bring the old state back
     bool keeps = false;      // changes nothing in the project: nothing stays of it that put back would have to take
     bool looks = false;      // only how something looks, a colour or a name: when it does not come out, the other steps go on
-
-    bool operator==(const Description&) const = default;
 };
 
 struct Limits {

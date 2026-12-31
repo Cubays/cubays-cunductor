@@ -54,7 +54,7 @@ ChainWritten bypassSlot(uint64_t channel, int slot, uint64_t device, bool on, bo
 {
     if (const std::string why = stripMissing(); !why.empty()) return { ChainWritten::How::Refused, why };
     std::optional<OwnChange> change;
-    if (!tryOnly) change.emplace(Own{ .what = Own::What::Slot, .channel = channel, .device = device });
+    if (!tryOnly) change.emplace();
     return chainWritten(C->setBypass(H, channel, slot, plugins::standing(device), on, tryOnly ? CU_CHAIN_CHECK_ONLY : 0, nullptr));
 }
 

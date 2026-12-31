@@ -351,17 +351,6 @@ void theMode()
     CHECK(goesAhead() && sharing());
     setGoesAhead(false);
     CHECK(!goesAhead());
-
-    CHECK(watchesHim());                // never set
-    static int heard;
-    heard = 0;
-    onWatchChanged([] { ++heard; });
-    table()->settingSetBool(table(), "watchMyChanges", 0);
-    settingChanged("watchMyChanges");
-    settingChanged("mode");
-    CHECK(!watchesHim() && heard == 1 && sharing());
-    onWatchChanged(nullptr);
-    table()->settingSetBool(table(), "watchMyChanges", 1);
 }
 
 } // namespace

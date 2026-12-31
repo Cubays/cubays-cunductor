@@ -2,7 +2,6 @@
 
 #include <algorithm>
 
-#include "cunductor/own_change.h"
 #include "chain_api.h"
 #include "internal.h"
 
@@ -50,8 +49,6 @@ ChainWritten writeMidiOut(uint64_t track, const std::optional<MidiPort>& port, s
         want.id = port->id;
         port->name.copy(want.nameUtf8, sizeof want.nameUtf8 - 1);
     }
-    std::optional<OwnChange> change;
-    if (!tryOnly) change.emplace(Own{ .what = Own::What::MidiOut, .channel = channelOf(track) });
     return chainWritten(C->setMidiOut(H, trackOfHandle(track), port ? &want : nullptr, channel.value_or(CU_MIDI_LEAVE), tryOnly ? CU_CHAIN_CHECK_ONLY : 0, nullptr));
 }
 

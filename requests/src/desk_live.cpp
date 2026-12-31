@@ -8,9 +8,10 @@
 
 #include "cunductor/edit_history.h"
 #include "cunductor/host.h"
+#include "cunductor/own_change.h"
+#include "cunductor/tab_light.h"
 #include "cunductor/marks.h"
 #include "cunductor/requests.h"
-#include "cunductor/transport.h"
 #include "cunductor/view.h"
 #include "edit_rows.h"
 #include "hearing.h"
@@ -22,8 +23,10 @@
 namespace cunductor::requests {
 namespace {
 
+constexpr wchar_t kWrote[] = L"CUNDUCTOR_WROTE";        // for the next load of the mod in this Cubase; it ends with it
+
 struct Live final : edit::Host, PanelWindow {
-    Live() : panel(host::table(), callbacks()), desk(outside()), changes(aroundChanges()) {}
+    Live() : panel(host::table(), callbacks()), desk(outside()), changes(host::project, GetEnvironmentVariableW(kWrote, nullptr, 0) > 0) {}
 
     uint64_t activeProject() override { return host::project(); }
     std::vector<edit::HistoryRow> historyRows() override { return rowsToUndo(); }
@@ -49,6 +52,7 @@ struct Live final : edit::Host, PanelWindow {
     PanelCallbacks callbacks()
     {
         PanelCallbacks c;
+        c.light = host::setTabLight;
         c.allow = [this] { desk.allow(); };
         c.stop = [this] { desk.stopped(); };
         c.setMode = [this](Mode m) { desk.setMode(m); };
@@ -56,6 +60,7 @@ struct Live final : edit::Host, PanelWindow {
             desk.open(round);
             desk.showTracks(round);
         };
+        c.audioCheck = [this] { desk.toggleAudioCheck(); };
         c.clearMarks = [this] { desk.clearMarks(); };
         c.putBack = [this](uint64_t round) { desk.putBack(round); };
         c.openPlugin = [this](uint64_t change) { desk.openPlugin(change); };
@@ -67,15 +72,13 @@ struct Live final : edit::Host, PanelWindow {
         return c;
     }
     Outside outside();
-    static ChangeWatch::Outside aroundChanges();
 
     Panel panel;
     Desk desk;
-    ChangeWatch changes;
+    HisChanges changes;
 };
 
 std::unique_ptr<Live> g_live;
-constexpr wchar_t kWrote[] = L"CUNDUCTOR_WROTE";        // for the next load of the mod in this Cubase; it ends with it
 
 // Another program can have the number by now: then the silence closes the round.
 bool alive(uint32_t process)
@@ -95,7 +98,6 @@ Outside Live::outside()
              host::sharing,
              host::goesAhead,
              host::setGoesAhead,
-             host::watchesHim,
              notNow,
              host::undoNotNow,
              host::projectName,
@@ -109,24 +111,15 @@ Outside Live::outside()
              host::mark,
              host::marksWanted,
              host::selectTracksOf,
-             host::editsAt };
-}
-
-ChangeWatch::Outside Live::aroundChanges()
-{
-    return { [] { return (int64_t)GetTickCount64(); }, host::project,
-             [](int ms) { host::callIdle(ms, [] { if (g_live) g_live->changes.tick(); }); },
-             [] {
-                 const auto transport = host::readTransport();
-                 return host::notNow().empty() && !(transport && transport->recording);
-             },
-             GetEnvironmentVariableW(kWrote, nullptr, 0) > 0 };
+             host::editsAt,
+             hearingWaitsFor,
+             host::editingRound };
 }
 
 } // namespace
 
 Desk* liveDesk() { return g_live ? &g_live->desk : nullptr; }
-ChangeWatch* liveChanges() { return g_live ? &g_live->changes : nullptr; }
+HisChanges* liveChanges() { return g_live ? &g_live->changes : nullptr; }
 
 void start()
 {
@@ -138,9 +131,6 @@ void start()
         g_live->desk.projectChanged();
         g_live->changes.projectChanged();
     });
-    const auto watch = [] { if (g_live) g_live->changes.setOn(host::watchesHim()); };
-    watch();
-    host::onWatchChanged(watch);
     g_live->changes.projectChanged();
     host::onShowPanel([] { if (g_live) g_live->desk.showPanel(); });
     host::onModeChanged([] { if (g_live) g_live->desk.modeChanged(); });

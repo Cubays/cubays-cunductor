@@ -3,6 +3,7 @@
 
 #include "change_view.h"
 #include "cunductor/texts.h"
+#include "cunductor/own_change.h"
 #include "desk.h"
 
 namespace cunductor::requests {
@@ -112,13 +113,49 @@ Permission Desk::permission() const
     return p;
 }
 
+void Desk::toggleAudioCheck()
+{
+    audioCheckProject_ = audioCheckProject_ ? 0 : out_.host.activeProject();
+    refresh();
+}
+
+bool Desk::takeAudioCheck()
+{
+    if (!audioCheckProject_) return false;
+    const bool deliver = audioCheckProject_ == out_.host.activeProject();
+    audioCheckProject_ = 0;
+    refresh();
+    return deliver;
+}
+
 // Tells the panel what is true now; it ignores what it knows already.
 void Desk::refresh()
 {
-    if (!out_.panel.isOpen()) return;
     PanelView v;
     v.mode = rounds_.mode();
     v.permission = permission();
+    v.waitsFor = out_.waitsFor();
+    const int64_t steady = out_.host.steadyMs();
+    v.failed = failedUntil_ > steady;
+    if (editing_ && !going() && !rounds_.anyOpen()) {
+        editing_ = false;
+        out_.editingRound(false);
+        graceUntil_ = steady + host::kHistoryGraceSeconds * 1000;
+        out_.callMeIn(kWatchMs);
+    }
+    if (graceUntil_ <= steady) graceUntil_ = 0;
+    v.editing = editing_;
+    if (graceUntil_) v.graceSeconds = int((graceUntil_ - steady + 999) / 1000);
+    if (v.permission.working) {
+        v.showProgress = backwards_ || !waitingFor_.empty();
+        if (!backwards_) v.workHint = workHint_;
+    }
+    // The strip is visible with another tab selected. Skip the history walk when the panel is hidden.
+    if (!out_.panel.isOpen()) {
+        out_.panel.set(v);
+        return;
+    }
+    if (const auto project = out_.host.activeProject()) v.audioCheck = audioCheckProject_ == project;
     v.marks = !marked_.empty();
     const int64_t now = out_.host.wallMs();
     for (const RoundState& s : told()) {
@@ -151,9 +188,12 @@ bool Desk::openPanel()
     return true;
 }
 
-void Desk::showPanel()
+void Desk::showPanel(bool forControl)
 {
-    if (!closed_ && openPanel() && !going()) out_.callMeIn(kWatchMs);
+    if (closed_) return;
+    if (forControl && out_.panel.inSight()) refresh();
+    else if (!openPanel()) return;
+    if (!going()) out_.callMeIn(kWatchMs);
 }
 
 void Desk::panelSeen()

@@ -20,6 +20,7 @@ namespace cunductor::requests {
 namespace {
 
 constexpr int64_t kMostBars = 999;
+constexpr size_t kMostNamed = 20;       // tracks in the answer
 constexpr double kToTheEnd = std::numeric_limits<double>::infinity();
 
 struct Lies {
@@ -42,6 +43,7 @@ struct Bars {
     std::function<host::Outcome(const std::vector<uint64_t>& tracks)> make;
     double from = 0, to = 0, behind = kToTheEnd;            // a track that has something in here or behind, and is as before, was left alone
     std::optional<double> copiedTo;
+    std::string moved;                          // how far what is behind has moved, "" = it has not
     std::vector<double> seams;                  // where bars meet afterwards that did not meet before
     edit::Description shown;
     std::vector<host::Bar> bars;
@@ -51,7 +53,7 @@ class BarsStep final : public edit::Step {
 public:
     struct Told {
         bool there = false;
-        std::vector<std::string> leftAlone;     // names of tracks
+        std::vector<std::string> leftAlone, changed;    // names of tracks
         int touched = 0;
         Json jumps = Json::object();            // the curves that jump at a seam
         host::Marked copies;                    // the parts and audio events that a copy has made
@@ -91,7 +93,7 @@ public:
         curvesThatJump(told_->jumps, reached, what_.seams);
         for (size_t i = 0; i < all.size(); ++i) {
             if (what_.copiedTo) noteCopies(all[i], before[i]);
-            if (on(all[i]) != before[i]) ++told_->touched;
+            if (on(all[i]) != before[i]) ++told_->touched, told_->changed.push_back(names.rows[i].name);
             else if (named.empty() && std::any_of(before[i].begin(), before[i].end(), [&](const Lies& p) { return within(p, what_.from, what_.to) || within(p, what_.behind, kToTheEnd); }))
                 if (const std::optional<host::Track> t = host::readTrack(all[i])) told_->leftAlone.push_back(t->name);
         }
@@ -153,6 +155,19 @@ std::string placeOf(const Json& bar, TaskDraft& draft, host::Bar& out)
     return "\"bar\" goes from " + std::to_string(song.firstBar) + " to " + std::to_string(song.lastBar) + ", or " + std::to_string(song.lastBar + 1) + " for right behind the last one.";
 }
 
+Json namesOf(const std::vector<std::string>& all)
+{
+    Json names = Json::array();
+    for (size_t i = 0; i < all.size() && i < kMostNamed; ++i) names.push(all[i]);
+    if (all.size() > kMostNamed) names.push("and " + std::to_string(all.size() - kMostNamed) + " more");
+    return names;
+}
+
+std::string shiftOf(int64_t bars, int from, const char* how)
+{
+    return "what was in bar " + std::to_string(from) + " and behind it starts " + std::to_string(bars) + (bars == 1 ? " bar " : " bars ") + how;
+}
+
 MadeStep finish(Bars w, Words title, int64_t bars, int last, TaskDraft& draft)
 {
     edit::Description& d = w.shown;
@@ -166,6 +181,7 @@ MadeStep finish(Bars w, Words title, int64_t bars, int last, TaskDraft& draft)
     d.note = say("Put back only as the newest change");
     draft.alone = true;
     const auto told = std::make_shared<BarsStep::Told>();
+    const std::string moved = w.moved;
     // Bars that go in or out only shift what lies behind them. With "tracks" those rows say where.
     if (!w.copiedTo) for (const ThingRef& t : w.tracks) draft.touches(t);
     else draft.touches([told, visit = host::visit()](host::Marked& all) {
@@ -173,18 +189,16 @@ MadeStep finish(Bars w, Words title, int64_t bars, int last, TaskDraft& draft)
         all.parts.insert(all.parts.end(), told->copies.parts.begin(), told->copies.parts.end());
         all.events.insert(all.events.end(), told->copies.events.begin(), told->copies.events.end());
     });
-    return { std::make_unique<BarsStep>(std::move(w), told, draft.edit()), {}, {}, {}, {}, {}, {}, [told, edit = draft.edit(), last] {
+    return { std::make_unique<BarsStep>(std::move(w), told, draft.edit()), {}, {}, {}, {}, {}, {}, [told, edit = draft.edit(), last, moved] {
                 Json j = Json::object();
                 if (!told->there) return j;
                 j.set("tracks_changed", told->touched);
-                if (!told->leftAlone.empty()) {
-                    Json names = Json::array();
-                    for (const std::string& name : told->leftAlone) names.push(name);
-                    j.set("locked_and_left_alone", std::move(names));
-                }
+                if (!told->changed.empty()) j.set("changed_on", namesOf(told->changed));
+                if (!told->leftAlone.empty()) j.set("locked_and_left_alone", namesOf(told->leftAlone));
                 if (const std::optional<host::Song> song = host::readSong()) j.set("last_bar", song->lastBar);
                 if (BarsStep::nothingMoved(*told, *edit))
                     return j.set("nothing_moved", "There was nothing in these bars or behind them, so Cubase had nothing to move: they were empty before and are empty now.");
+                if (!moved.empty()) j.set("moved", moved);
                 for (const auto& [key, v] : told->jumps.members()) j.set(key, v);
                 return j.set("read_again", "Bars from " + std::to_string(last) + " on are others now, and parts and events that were cut or copied have new ids: read again before the next step.");
             } };
@@ -204,6 +218,7 @@ MadeStep barsInsert(const Json& args, TaskDraft& draft)
     const host::Bar like = at.number > draft.song()->firstBar ? draft.bars.number(at.number - 1).value_or(at) : at;
     w.make = [start = at.start, length = like.length * (double)bars](const std::vector<uint64_t>& tracks) { return host::insertTime(start, length, tracks); };
     w.behind = at.start;
+    w.moved = shiftOf(bars, at.number, "later");
     w.seams = { at.start, at.start + like.length * (double)bars };
     w.bars = { like, at };
     w.shown.action = edit::Action::Create;
@@ -226,6 +241,7 @@ MadeStep barsRemove(const Json& args, TaskDraft& draft)
         for (const Lies& p : on(t)) parts += within(p, range.start, range.end);
     w.make = [from = range.start, to = range.end](const std::vector<uint64_t>& all) { return host::removeTime(from, to, all); };
     w.behind = range.start;
+    w.moved = shiftOf(range.last.number - range.first.number + 1, range.last.number + 1, "earlier");
     w.seams = { range.start };
     w.bars = { range.first, range.last };
     const Words bars = barRange(range.first.number, range.last.number);
@@ -248,7 +264,7 @@ MadeStep barsCopy(const Json& args, TaskDraft& draft)
     w.make = [from = range.start, to = range.end, start = at.start, over](const std::vector<uint64_t>& all) { return host::copyTime(from, to, start, over, all); };
     w.from = range.start, w.to = range.end, w.copiedTo = at.start;
     w.seams = { at.start, at.start + range.end - range.start };
-    if (!over) w.behind = at.start;
+    if (!over) w.behind = at.start, w.moved = shiftOf(bars, at.number, "later");
     w.bars = { range.first, range.last, at };
     w.shown.action = edit::Action::Create;
     w.shown.replaces = over;

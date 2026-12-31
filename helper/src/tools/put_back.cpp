@@ -27,7 +27,9 @@ std::string putBackText(const Json& r)
         return std::string("It is not over yet, so do not tell the user that it is back. Ask cunductor_history for this round until its state is no longer \"putting_back\"; with a \"why\" there, nothing was put back.") +
                (r["waiting_for"].isNull() ? "" : " It waits because something is going on in Cubase, see \"waiting_for\": the user has to finish that first.");
     if (state == "put_back" || state == "partly_put_back" || state == "not_put_back") {
-        std::string s = state == "put_back" ? "The round is back: nothing of it is in the project any more." : state == "partly_put_back" ? "Only part of the round went back." : "Nothing of the round went back.";
+        const bool newer = !r["with"].items().empty();
+        std::string s = state == "put_back" ? (newer ? "The requested round went back." : "The round is back: nothing of it is in the project any more.") :
+                        state == "partly_put_back" ? "Only part of the round went back." : "Nothing of the round went back.";
         const Json& held = r["held_back"];
         if (!held.items().empty()) {
             s += " The changes in \"held_back\" are still in the project: \"old\" is the value before the round, \"wanted\" the one it wrote, \"now\" the one that is there, \"why\" the reason; one with \"partly\": true went back except for what \"now\" and \"why\" name. Name them to the user with these values.";
@@ -41,7 +43,7 @@ std::string putBackText(const Json& r)
             s += " Those in \"overwrote\" went back over what the user had set since: tell them. \"overwrote\" there is what they had, and it stays in cunductor_history.";
         if (!r["went_too"].items().empty()) s += " \"went_too\" was the user's own and went with it: tell them. Redo in Cubase's Edit History brings it back, until something else is changed.";
         if (!r["remarks"].items().empty()) s += " Those in \"remarks\" went back, but not all is as it was: tell the user what each \"why\" says.";
-        if (!r["with"].items().empty()) s += " The rounds in \"with\" were newer and went back too: do again what the user still wants of them, from cunductor_history.";
+        if (newer) s += " The rounds in \"with\" were newer. Check each in cunductor_history and restore only the changes that went back and the user still wants.";
         return s;
     }
     if (r["reason"].str() == "read_only")
@@ -100,7 +102,7 @@ extern const Tool putBack;
 const Tool putBack = {
     "cunductor_put_back",
     "Cubase: back to before a round",
-    "Takes a whole round back. What stands in Cubase's Edit History (tracks, parts, notes, curves) goes with Cubase's own Undo, and every newer round of AI clients above it goes too; when a change of the user lies above it there, nothing is done and "
+    "Requests undo of a round. Cubase's Edit History covers tracks, parts, notes and curves. The request includes newer AI rounds above it. Check each round for changes that stayed. If a user edit lies above it, nothing is done and "
     "the answer names it: with \"everything\" it goes along. Mixer values, plug-ins, their settings and routing are not in that history: each gets its old value again, whatever the user has done elsewhere since. "
     "What the user has changed since in the round's own changes is left alone, and the answer lists it in \"held_back\" with the values, while the rest goes back. "
     "When the user says in clear words that this is to go back as well, in the request itself or after that answer, give \"everything\" or \"also\" and do not ask again. Words that leave it open (\"undo that\") are no such consent: "

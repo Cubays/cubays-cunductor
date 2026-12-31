@@ -98,7 +98,7 @@ ChainWritten writeSend(uint64_t channel, int number, const SendChange& want, boo
     e.on = want.on.value_or(false);
     e.flags = tryOnly ? CU_CHAIN_CHECK_ONLY : 0;
     std::optional<OwnChange> change;
-    if (!tryOnly) change.emplace(Own{ .what = Own::What::Route, .channel = channel });
+    if (!tryOnly) change.emplace();
     return chainWritten(C->setSend(H, channel, number, &e, nullptr));
 }
 
@@ -106,7 +106,7 @@ ChainWritten writeOutput(uint64_t channel, const Destination& to, bool tryOnly)
 {
     if (!C) return { ChainWritten::How::Refused, chainMissing() };
     std::optional<OwnChange> change;
-    if (!tryOnly) change.emplace(Own{ .what = Own::What::Route, .channel = channel });
+    if (!tryOnly) change.emplace();
     const CuChainDest d = destOf(to);
     return chainWritten(C->setOutput(H, channel, &d, tryOnly ? CU_CHAIN_CHECK_ONLY : 0, nullptr));
 }

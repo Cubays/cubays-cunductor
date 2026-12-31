@@ -28,7 +28,6 @@ std::string name(CuDeviceId id);
 int kind(CuDeviceId id);                        // a CuPluginDeviceKind
 
 bool readState(CuDeviceId id, PluginState& out);                   // false = it does not give it
-int statePrint(CuDeviceId id, size_t most, CuPluginPrint& out);     // a CuPluginStateStatus
 int writeState(CuDeviceId id, const CuPluginStateView& state);     // a CuPluginStateStatus
 
 int paramCount(CuDeviceId id);                  // 0 when it has none or they cannot be reached

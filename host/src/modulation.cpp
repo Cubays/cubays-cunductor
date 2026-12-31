@@ -45,7 +45,7 @@ ChainWritten write(Write CuModulationApi::*call, const Modulation& m, bool tryOn
     if (!O) return { ChainWritten::How::Refused, g_missing };
     const CuModulation want{ plugins::standing(m.modulator), m.output, m.bothWays ? CU_MOD_BIPOLAR : CU_MOD_UNIPOLAR, coreTarget(m.moves), m.depth, m.on, 0 };
     std::optional<OwnChange> change;
-    if (!tryOnly) change.emplace(Own{ .what = Own::What::Slot, .channel = channelOf((uint64_t)(uintptr_t)plugins::trackOf(m.modulator)), .device = m.modulator });
+    if (!tryOnly) change.emplace();
     return written((O->*call)(H, &want, tryOnly ? CU_CHAIN_CHECK_ONLY : 0, nullptr));
 }
 

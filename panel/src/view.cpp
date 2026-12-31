@@ -1,4 +1,6 @@
 #include "view.h"
+#include "activity.h"
+#include "cunductor/panel_texts.h"
 
 #include <windows.h>
 
@@ -101,6 +103,7 @@ Hit View::hitAt(CuPoint p, uint64_t now) const
 {
     if (!painted_ || stale_) return {};
     Hit h = panel::hitAt(head_, p);
+    if (h.on == On::Nothing && !data().opened && inside(list_.audio, p)) h = { On::AudioCheck, data().audioCheck.value_or(false) };
     if (h.on == On::Nothing && !data().opened && inside(list_.clear, p)) h = { On::ClearMarks };
     if (h.on == On::Nothing) h = data().opened ? openedHitAt(content_, opened_, body_, pageScroll_.offset, p, measure()) : listHitAt(data().rounds, listScroll_, p);
     if (decides(h.on) && !armed(now)) return {};
@@ -118,7 +121,8 @@ void View::setHover(CuPoint at, bool in, uint64_t now)
     if (!CU_HOST_HAS_FN(H, canvasSetTooltip)) return;
     Tip t;
     if (in && painted_ && !stale_) {
-        t = tipAt(head_, data().permission, at);
+        t = tipAt(head_, at);
+        if (hit.on == On::AudioCheck) t = { own(texts::kAudioCheckTip), list_.audio };
         if (t.text.empty()) t = data().opened ? openedTipAt(content_, opened_, body_, pageScroll_.offset, at, measure()) : listTipAt(data().rounds, listScroll_, at, measure());
     }
     if (t.text == tip_) return;
@@ -198,7 +202,7 @@ void View::onMouse(const CuMouseEvent& e)
 void View::onTimer()
 {
     const uint64_t now = nowMs();
-    if (armed(now) != shownArmed_ || scroll().barActive(now) != shownBar_) repaint();
+    if (activity(data()) == CU_LIGHT_WORKING || armed(now) != shownArmed_ || scroll().barActive(now) != shownBar_) repaint();
 }
 
 }  // namespace cunductor::panel

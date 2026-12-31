@@ -44,6 +44,25 @@ void whatWasWrittenIsRead()
     CHECK(none["total"].intOr(0) == 3 && none["next"].isNull() && !none["parts"].items()[0].has("list") && none["parts"].items()[0]["notes"].intOr(0) == 3);
 }
 
+// The first part of the answer names its shared copies, the next ones name that part.
+void sharedPartsAreNamed()
+{
+    SongWorld s;
+    using Fake = host::FakeCubase;
+    const uint64_t keys = s.cubase.addTrack(Fake::kMidi, "Keys"), bass = s.cubase.addTrack(Fake::kMidi, "Bass");
+    const uint64_t line = s.cubase.addPart(keys, 0, 16, "Line"), alone = s.cubase.addPart(bass, 32, 48, "Alone");
+    s.cubase.addNote(line, { 0, 1, 60, 100, 0 }), s.cubase.addNote(alone, { 32, 1, 60, 100, 0 });
+    s.run("[{'kind':'part.copy','part':'" + host::partId(line) + "','shared':true,'bar':5},{'kind':'part.copy','part':'" + host::partId(line) + "','shared':true,'track':'" + host::trackId(bass) + "'}]");
+    const uint64_t second = host::partsOf(keys).at(1), low = host::partsOf(bass).at(0);
+    const std::vector<Json> parts = ask("notes", "{'track':'" + host::trackId(keys) + "'}")["parts"].items();
+    CHECK(parts.size() == 2 && parts[0]["shared_with"].items().size() == 2 && parts[1]["shared_like"].str() == host::partId(line) && !parts[1].has("shared_with"));
+    if (parts.size() == 2 && parts[0]["shared_with"].items().size() == 2)
+        CHECK(parts[0]["shared_with"].items()[0]["parts"].items()[0].str() == host::partId(second) && parts[0]["shared_with"].items()[1]["name"].str() == "Bass" &&
+              parts[0]["shared_with"].items()[1]["parts"].items()[0].str() == host::partId(low));
+    const Json one = ask("notes", "{'part':'" + host::partId(alone) + "'}")["parts"].items()[0];
+    CHECK(!one.has("shared_with") && !one.has("shared_like"));
+}
+
 void howNotesArePlayed()
 {
     SongWorld s;
@@ -300,6 +319,7 @@ void readingTests()
 {
     howNotesArePlayed();
     whatWasWrittenIsRead();
+    sharedPartsAreNamed();
     oddParts();
     audioEvents();
     mixerAndTime();

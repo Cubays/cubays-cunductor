@@ -5,6 +5,7 @@
 #include "cunductor/panel.h"
 #include "cunductor/panel_texts.h"
 #include "view.h"
+#include "activity.h"
 
 using namespace cunductor;
 
@@ -22,6 +23,8 @@ struct Canvas {
 std::map<CuCanvas, Canvas> g_canvases;
 std::deque<std::pair<void (*)(void*), void*>> g_posted;
 CuCanvasClass g_class{};
+int g_light = CU_LIGHT_NONE, g_updates = 0;
+
 std::string g_id, g_title;
 uint32_t g_zones = 0;
 
@@ -98,6 +101,11 @@ int main()
     int seen = 0, lost = 0;
     uint64_t opened = 0;
     PanelCallbacks cb;
+    cb.light = [](const char* id, int light) {
+        CHECK(std::string(id) == "CunductorID");
+        g_light = light;
+        ++g_updates;
+    };
     cb.seen = [&] { ++seen; };
     cb.lost = [&] { ++lost; };
     cb.open = [&](uint64_t r) { opened = r; };
@@ -106,6 +114,20 @@ int main()
     CHECK(!panel->isOpen() && !panel->inSight() && panel->drawn());
 
     PanelView v;
+    CHECK(g_light == CU_LIGHT_IDLE && g_updates == 1);
+    v.permission.working = true;
+    panel->set(v);
+    panel->set(v);
+    CHECK(!panel->isOpen() && g_light == CU_LIGHT_WORKING && g_updates == 2);
+    v.permission.working = false;
+    v.failed = true;
+    panel->set(v);
+    CHECK(g_light == CU_LIGHT_FAILED);
+    v.failed = false;
+    v.permission.state = Permission::State::Asked;
+    panel->set(v);
+    CHECK(g_light == CU_LIGHT_APPROVAL);
+    v.permission.state = Permission::State::ReadOnly;
     v.rounds = { { 7, "Bass for the chorus", "14:32, 5 changes, Studio", "Done" } };
     panel->set(v);
     const CuCanvas one = canvas(1), other = canvas(2);
@@ -117,6 +139,26 @@ int main()
     click(one, { 100, 130 });
     posted();
     CHECK(opened == 7);
+
+    // Exercise the real content copy, not only the layout computed from a raw view.
+    v.waitsFor = "Serum 2";
+    panel->set(v);
+    CHECK(g_light == CU_LIGHT_WAITING && paint(one).find("Serum 2") != std::string::npos);
+    v.waitsFor.clear();
+    panel->set(v);
+    CHECK(g_light == CU_LIGHT_IDLE && paint(one).find("Serum 2") == std::string::npos);
+    v.permission.working = true;
+    panel->set(v);
+    CHECK(paint(one).find("Working…") != std::string::npos);
+    const int dirty = g_canvases[one].dirty;
+    g_class.timer(nullptr, one);
+    CHECK(g_canvases[one].dirty > dirty);
+    v.workHint = "Editing notes";
+    panel->set(v);
+    CHECK(paint(one).find("Editing notes") != std::string::npos);
+    v.permission.working = false;
+    panel->set(v);
+    CHECK(paint(one).find("Editing notes") == std::string::npos);
 
     // The window of another open project has no rounds of its own to show, and says so.
     comes(other, false);
@@ -157,6 +199,11 @@ int main()
     g_class.created(g_class.user, one);
     posted();
     CHECK(seen == 2 && lost == 0);
+    CuHost legacy = host();
+    legacy.service = nullptr;
+    Panel withoutStrip(&legacy, {});
+    withoutStrip.set(v);
+    CHECK(!withoutStrip.isOpen());
     std::printf("cunductor-panel-tab-test: %d passed, %d failed\n", g_passed, g_failed);
     return g_failed ? 1 : 0;
 }

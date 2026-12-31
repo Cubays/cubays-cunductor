@@ -44,7 +44,7 @@ ChainWritten switchSideChain(uint64_t channel, int slot, uint64_t device, bool o
 {
     if (const std::string why = sideChainMissing(); !why.empty()) return { ChainWritten::How::Refused, why };
     std::optional<OwnChange> change;
-    if (!tryOnly) change.emplace(Own{ .what = Own::What::Slot, .channel = channel, .device = device });
+    if (!tryOnly) change.emplace();
     const int status = C->setSideChain(H, channel, slot, plugins::standing(device), on, tryOnly ? CU_CHAIN_CHECK_ONLY : 0, nullptr);
     if (status == CU_CHAIN_NOT_ALLOWED) return { ChainWritten::How::Refused, say("the plug-in has no side-chain") };
     return chainWritten(status);

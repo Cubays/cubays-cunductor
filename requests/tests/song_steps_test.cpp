@@ -422,22 +422,43 @@ void exportStems()
 void render()
 {
     Disk disk;
+    const auto output = disk.folder / "Audio" / "Cunductor";
     {
         SongWorld s;
+        s.cubase.folder.clear();
+        CHECK(s.refused("[{'kind':'audio.render','from_bar':1,'to_bar':1}]").starts_with("bad_folder"));
+        CHECK(s.cubase.renders.empty() && !fs::exists(output));
+    }
+    {
+        SongWorld s;
+        s.cubase.folder = Disk::text(disk.folder / "blocked");
+        fs::create_directory(disk.folder / "blocked");
+        std::ofstream(disk.folder / "blocked" / "Audio") << "occupied";
+        s.run("[{'kind':'audio.render','from_bar':1,'to_bar':1}]");
+        CHECK(s.cubase.renders.empty() && s.step(0)["file"].isNull() && fs::is_empty(disk.folder / "renders"));
+    }
+    {
+        SongWorld s;
+        s.cubase.folder = Disk::text(disk.folder);
         patient(s);
         s.run("[{'kind':'audio.render','from_bar':9,'to_bar':16}]");
         const Json step = s.step(0);
         CHECK(s.w.windowState() == TaskState::Done && s.w.shown.steps[0].title == "Render bars 9 to 16, whole mix, about 16 s");
         CHECK(s.cubase.renders.size() == 1 && s.cubase.renders[0].start == 32 && s.cubase.renders[0].end == 64 && s.cubase.renders[0].tracks.empty());
         CHECK(step["state"].str() == "done" && step["seconds"].numberOr(0) == 16 && step["sample_rate"].intOr(0) == 44100 && step["channels"].intOr(0) == 2);
-        CHECK(step["file"].str() == s.cubase.renders[0].file && fs::exists(pathOf(step["file"].str())) && step["file"].str().find("renders") != std::string::npos);
+        CHECK(step["file"].str() == s.cubase.renders[0].file && fs::exists(pathOf(step["file"].str())) && pathOf(step["file"].str()).parent_path() == output);
         CHECK(step["peak_db"].items().size() == 2 && std::fabs(step["peak_db"].items()[0].numberOr(0) + 6) < 0.11 && std::fabs(step["peak_db"].items()[1].numberOr(0) + 12) < 0.11);
         CHECK(std::fabs(step["rms_db"].items()[0].numberOr(0) + 6) < 0.11 && !step["silent"].boolOr(true) && step["now"].str() == "16.0 s, peak -6.0 dB");
-        CHECK(step["kept"].str().find("until it is deleted") != std::string::npos && step["kept"].str().find("older than a week") != std::string::npos);
+        CHECK(step["kept"].str().find("until it is deleted") != std::string::npos && step["kept"].str().find("older than a week") == std::string::npos);
+        const auto saved = pathOf(step["file"].str());
+        if (fs::exists(saved)) fs::last_write_time(saved, fs::file_time_type::clock::now() - std::chrono::hours(24 * 30));
+        host::removeOldRenders();
+        CHECK(fs::exists(saved) && !host::isRender(step["file"].str()) && fs::is_empty(disk.folder / "renders"));
         CHECK(!s.w.offers("Put back") && s.result()["can_put_back"].isNull() && step["clipping"].isNull());
     }
     for (const auto& [level, clipped] : { std::pair{ 1.0, true }, std::pair{ 0.995, true }, std::pair{ 0.99, false } }) {
         SongWorld s;                    // a peak that reads 0.0 dB is said, in the words of cunductor_listen
+        s.cubase.folder = Disk::text(disk.folder);
         patient(s);
         s.cubase.renderLevel = level;
         s.run("[{'kind':'audio.render','from_bar':1,'to_bar':1}]");
@@ -445,6 +466,7 @@ void render()
     }
     {
         SongWorld s;                    // nothing to hear, and to the client's own file
+        s.cubase.folder.clear();
         patient(s);
         s.cubase.renderLevel = 0;
         const std::string file = Disk::text(disk.folder / "mine.wav");
@@ -460,6 +482,7 @@ void render()
     }
     {
         SongWorld s;                    // chosen tracks, one of them made by the task; a MIDI track has nothing to solo
+        s.cubase.folder = Disk::text(disk.folder);
         patient(s);
         s.cubase.addTrack(host::FakeCubase::kAudio, "Vox");
         s.cubase.addTrack(host::FakeCubase::kMidi, "Keys");
@@ -473,6 +496,7 @@ void render()
     }
     {
         SongWorld s;                    // silent, and why: the output, or the group of the track
+        s.cubase.folder = Disk::text(disk.folder);
         patient(s);
         const uint64_t vox = s.cubase.addTrack(host::FakeCubase::kAudio, "Vox"), drums = s.cubase.addTrack(host::FakeCubase::kGroup, "Drums");
         const std::string whole = "[{'kind':'audio.render','from_bar':1,'to_bar':1}]", one = "[{'kind':'audio.render','from_bar':1,'to_bar':1,'tracks':['" + s.track("Vox") + "']}]";
@@ -501,6 +525,7 @@ void render()
     }
     {
         SongWorld s;                    // Cubase plays more than the chosen track: the answer names it
+        s.cubase.folder = Disk::text(disk.folder);
         patient(s);
         s.cubase.addTrack(host::FakeCubase::kAudio, "Vox");
         s.run("[{'kind':'audio.render','from_bar':1,'to_bar':1,'tracks':['" + s.track("Vox") + "']}]");
@@ -511,6 +536,7 @@ void render()
     }
     {
         SongWorld s;                    // what comes after a render is not written before it
+        s.cubase.folder = Disk::text(disk.folder);
         patient(s);
         const uint64_t vox = s.cubase.addTrack(host::FakeCubase::kAudio, "Vox");
         s.cubase.addTrack(host::FakeCubase::kAudio, "Bass");
@@ -523,6 +549,7 @@ void render()
     }
     {
         SongWorld s;                    // a render is not counted as something that was put back
+        s.cubase.folder = Disk::text(disk.folder);
         patient(s);
         s.run("[{'kind':'audio.render','from_bar':1,'to_bar':1},{'kind':'tempo.set','bpm':174}]");
         s.cubase.bpm = 90;
@@ -532,6 +559,7 @@ void render()
     }
     {
         SongWorld s;                    // cancelled in Cubase
+        s.cubase.folder = Disk::text(disk.folder);
         patient(s);
         s.cubase.jobFails = -12;
         s.run("[{'kind':'audio.render','from_bar':1,'to_bar':1}]");
@@ -539,6 +567,7 @@ void render()
     }
     {
         SongWorld s;                    // while a range of ours plays: Cubase stops it for the render, and he gets back what he had
+        s.cubase.folder = Disk::text(disk.folder);
         patient(s);
         int64_t now = 1000;
         usePlayback({ [](int) {}, [&] { return now; } });

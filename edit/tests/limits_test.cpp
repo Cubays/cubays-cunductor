@@ -1,4 +1,4 @@
-// Size limits and what the window is told.
+// Size limits.
 #include "check.h"
 #include "script_step.h"
 
@@ -58,36 +58,11 @@ void sizeLimits()
     refused(step([](Description& d) { d.count = static_cast<int32_t>(kMaxCount) + 1; }), Refusal::TooMuch, __LINE__);
 }
 
-void summary()
-{
-    Rig rig;
-    auto all = scripts({ "new", "notes", "old", "drums", "more" });
-    all[1]->what.noun = "note";
-    all[1]->what.count = 46;
-    all[2]->what.action = Action::Delete;  // listed whether or not the step says it replaces
-    all[3]->what.action = Action::Change;
-    all[3]->what.noun = "volume";
-    all[3]->what.replaces = true;
-    all[4]->what.noun = "note";
-    all[4]->what.count = 4;
-    rig.propose(all);
-    const Summary s = rig.get().shown;
-    CHECK(s.title == "A task" && s.steps.size() == 5);
-    CHECK(s.tallies.size() == 4);
-    CHECK(s.tallies[0].action == Action::Create && s.tallies[0].noun == "track" && s.tallies[0].count == 1);
-    CHECK(s.tallies[1].noun == "note" && s.tallies[1].count == 50);
-    CHECK(s.tallies[2].action == Action::Delete && s.tallies[2].noun == "track" && s.tallies[2].count == 1);
-    CHECK(s.tallies[3].noun == "volume" && s.tallies[3].action == Action::Change);
-    CHECK((s.destructive == std::vector<size_t>{ 2, 3 }));
-    CHECK(s.steps[2].destructive && s.steps[3].destructive && !s.steps[1].destructive);
-}
-
 }  // namespace
 
 void limitTests()
 {
     sizeLimits();
-    summary();
 }
 
 }  // namespace cunductor::edit::test

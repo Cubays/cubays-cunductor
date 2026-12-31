@@ -49,23 +49,12 @@ struct Task {
 
 struct ShownStep {
     Description what;
-    bool        destructive = false;    // deletes or overwrites: listed by itself, never only in a sum
-    bool        checkedInPart = false;  // it could not be fully checked before the first write
-    std::string unchecked;              // what that is
-};
-
-struct Tally {
-    Action      action = Action::Change;
-    Words       noun;
-    int64_t     count = 0;
 };
 
 // What the user is shown of it. Made when the task is proposed and never changed afterwards.
 struct Summary {
     std::string            title;
     std::vector<ShownStep> steps;
-    std::vector<Tally>     tallies;      // per action and noun, in order of first appearance
-    std::vector<size_t>    destructive;  // positions in `steps`
 };
 
 // What happened to one step in one direction.
@@ -224,8 +213,7 @@ private:
     bool      doneAgain(const Entry& entry, size_t step);
     void      close(Entry& entry, State state, Refusal refusal);
     bool      makeId(std::string& out);
-    // Every step before the first write. `shown` is filled in while a task is being proposed, null on apply.
-    Objection checkAll(Entry& entry, Summary* shown);
+    Objection checkAll(Entry& entry);       // every step before the first write
 
     void drive();
     void startRun(Entry& entry, State state);

@@ -1,5 +1,6 @@
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 
 #include "fake_state.h"
 
@@ -120,6 +121,7 @@ std::vector<CuHistEditItem> itemsOf(const FakeCubase::Row& r)
         out.push_back(i);
         return out.back();
     };
+    const auto nameOf = [](const FakeCubase::Audio& a) { return a.name.empty() ? std::filesystem::path(a.file).stem().string() : a.name; };
     const auto rename = [](CuHistEditItem& i, const std::string& old) { snprintf(i.oldNameUtf8, sizeof i.oldNameUtf8, "%s", old.c_str()); };
     for (const Track& t : r.before)
         if (!find(r.after, t.handle)) add(CU_HIST_EDIT_DELETED, CU_HIST_OBJ_TRACK, t, t.name).flags = F->track(t.handle) ? 0u : (uint32_t)CU_HIST_ITEM_GONE;
@@ -142,6 +144,7 @@ std::vector<CuHistEditItem> itemsOf(const FakeCubase::Row& r)
             if (o.name != p.name) rename(add(CU_HIST_EDIT_RENAMED, CU_HIST_OBJ_PART, t, p.name), o.name);
             if (o.start != p.start) add(CU_HIST_EDIT_MOVED, CU_HIST_OBJ_PART, t, p.name);
             else if (o.end != p.end) add(CU_HIST_EDIT_RESIZED, CU_HIST_OBJ_PART, t, p.name);
+            else if (o.muted != p.muted) add(CU_HIST_EDIT_CHANGED, CU_HIST_OBJ_PART, t, p.name);
             const auto notes = [&](const FakeCubase::Part& in, const FakeCubase::Part& other, int kind) {
                 int n = 0;
                 for (const auto& [note, x] : in.notes) n += !other.notes.count(note);
@@ -152,6 +155,14 @@ std::vector<CuHistEditItem> itemsOf(const FakeCubase::Row& r)
             };
             notes(o, p, CU_HIST_EDIT_DELETED);
             notes(p, o, CU_HIST_EDIT_ADDED);
+        }
+        for (const auto& [id, a] : was->audio)
+            if (!t.audio.count(id)) add(CU_HIST_EDIT_DELETED, CU_HIST_OBJ_EVENT, t, nameOf(a));
+        for (const auto& [id, a] : t.audio) {
+            const auto old = was->audio.find(id);
+            if (old != was->audio.end() && old->second == a) continue;
+            const int kind = old == was->audio.end() ? CU_HIST_EDIT_ADDED : old->second.start != a.start ? CU_HIST_EDIT_MOVED : old->second.end != a.end ? CU_HIST_EDIT_RESIZED : CU_HIST_EDIT_CHANGED;
+            add(kind, CU_HIST_OBJ_EVENT, t, nameOf(a));
         }
     }
     return out;
@@ -205,7 +216,7 @@ void FakeCubase::undoMix()
 {
     if (mixRows.empty()) return;
     for (const MixMove& m : mixRows.back().moves)
-        if (m.tag == CU_MIX_VOLUME) channels[m.channel].volume = m.old * 102.04 - 90;       // as fake_mixer places it
+        if (m.tag == 0x401) channels[m.channel].volume = m.old * 102.04 - 90;       // as fake_mixer places it
     mixUndone.push_back(std::move(mixRows.back()));
     mixRows.pop_back();
 }

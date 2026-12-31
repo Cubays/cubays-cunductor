@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "arrange_api.h"
+#include "cunductor/own_change.h"
 #include "cunductor/texts.h"
 #include "internal.h"
 
@@ -77,7 +78,13 @@ bool samplerEnvelopeDrawn(uint64_t track)
     return e && (e->flags & CU_SAMPLER_ENVELOPE_DRAWN);
 }
 
-Outcome loadSampler(uint64_t track, const std::string& file) { return P ? samplerOutcome(P->soundLoad(H, handle(track), file.c_str())) : Outcome{ false, samplerMissing() }; }
+Outcome loadSampler(uint64_t track, const std::string& file)
+{
+    if (!P) return { false, samplerMissing() };
+    // Loading a sound can also post plug-in defaults to MixConsole History.
+    const OwnChange change;
+    return samplerOutcome(P->soundLoad(H, handle(track), file.c_str()));
+}
 
 Outcome setSampler(uint64_t track, const SamplerValues& values)
 {
@@ -92,6 +99,8 @@ Outcome setSampler(uint64_t track, const SamplerValues& values)
         if (!e && !(e = envelope(track))) return samplerOutcome(CU_SAMPLER_NOT_HERE);
         partOf(*e, control) = value / (control == SamplerControl::Sustain ? 100 : 1000);
     }
+    if (sets.empty() && !e) return samplerOutcome(CU_ARR_OK);
+    const OwnChange change;
     const int status = sets.empty() ? (int)CU_ARR_OK : P->controlsSet(H, handle(track), sets.data(), (int)sets.size());
     return samplerOutcome(status == CU_ARR_OK && e ? P->envelopeSet(H, handle(track), &*e) : status);
 }
@@ -104,7 +113,12 @@ std::string samplerState(uint64_t track)
     return P->stateGet(handle(track), state.data(), size) == size ? state : std::string();
 }
 
-Outcome setSamplerState(uint64_t track, const std::string& state) { return P ? samplerOutcome(P->stateSet(H, handle(track), state.data(), (int)state.size())) : Outcome{ false, samplerMissing() }; }
+Outcome setSamplerState(uint64_t track, const std::string& state)
+{
+    if (!P) return { false, samplerMissing() };
+    const OwnChange change;
+    return samplerOutcome(P->stateSet(H, handle(track), state.data(), (int)state.size()));
+}
 
 int samplerSettleMs(uint64_t track) { return std::max(P ? P->settleMs(handle(track)) : 0, 100); }
 

@@ -47,16 +47,7 @@ void wholeTask()
     Song song;
     CHECK(song.propose().refusal == Refusal::None);
     const Summary s = song.get().shown;
-    CHECK(s.tallies.size() == 4);
-    CHECK(s.tallies[0].noun == "track" && s.tallies[0].count == 1);
-    CHECK(s.tallies[1].noun == "instrument" && s.tallies[1].count == 1);
-    CHECK(s.tallies[2].noun == "note" && s.tallies[2].count == 46 && s.tallies[2].action == Action::Create);
-    CHECK(s.tallies[3].noun == "volume" && s.tallies[3].action == Action::Change);
-    CHECK((s.destructive == std::vector<size_t>{ 3 }));
     CHECK(s.steps[3].what.old.text == "-6 dB" && s.steps[3].what.wanted.text == "-8 dB");
-    CHECK(!s.steps[0].checkedInPart && s.steps[1].checkedInPart && s.steps[2].checkedInPart);
-    CHECK(s.steps[1].unchecked == "whether the new track takes Retrologue");
-    CHECK(!s.steps[3].checkedInPart);
     CHECK(song.project.tracks.size() == 1);
 
     CHECK(song.book.apply(song.id) == Refusal::None);

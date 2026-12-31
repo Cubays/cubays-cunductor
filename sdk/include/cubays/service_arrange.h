@@ -271,7 +271,8 @@ typedef struct CuArrRow {
     uint32_t structSize;
     int32_t  done;            /* 1: Undo would take it back. 0: it is undone, Redo would do it again */
     uint64_t row;             /* its number, for rowState, rowUndo and rowsUndo, when you made it: with commit, undoPush, an
-                                 undoGroupEnd around undoPush, or "cubays.exp.song". 0: not one of yours */
+                                 undoGroupEnd around undoPush, or "cubays.exp.song". 0: not one of yours. It keeps the
+                                 number while its project is open, also when another one is active in between */
     int32_t  secondOfDay;     /* when it was made, in the time of the computer's clock */
     int32_t  reserved;        /* 0 */
     char     titleUtf8[256];  /* as Cubase shows it, in its language; cut when it is longer */
@@ -451,7 +452,7 @@ typedef struct CuArrangeApi {
     int (*lastError)(const CuHost* self, CuArrError* out);
 
     /* --- taking back a finished edit --- */
-    /* Where a row of yours stands now (CU_ARR_ROW_*), or a status (CU_ARR_GONE: another project, or no such row). */
+    /* Where a row of yours stands now (CU_ARR_ROW_*), or a status (CU_ARR_GONE: a row of another project than the active one, or no such row). */
     int (*rowState)(const CuHost* self, uint64_t row);
     /* Undoes your row, only while it is the newest one; also with Cubase in the background. The user can redo it as any
      * other. Refused like begin, with CU_ARR_BUSY also while a text field of Cubase is open (see trackDelete),
@@ -470,7 +471,8 @@ typedef struct CuArrangeApi {
     /* --- changing what is there; within an edit, as the ones above --- */
     int (*partChange)(const CuHost* self, CuArrPartId part, const CuArrPartChange* change);
     /* A copy of its own (not a shared one) with everything in and on the part: notes, controllers, name, colour, part
-     * parameters. It starts at `startPpq`, on the same track or another MIDI, instrument, sampler or drum track. */
+     * parameters. It starts at `startPpq`, on the same track or another MIDI, instrument, sampler or drum track. CU_ARR_WRONG_KIND
+     * also: one of the tracks is in bars, the other in seconds (linear time base). */
     int (*partCopy)(const CuHost* self, CuArrPartId part, CuTrack track, double startPpq, CuArrPartId* out);
     /* Puts a track directly above `before`, which has to be in the same list (the top level, or the same folder); NULL: to
      * the end of that list. The Input/Output folder stays the first. */
@@ -520,7 +522,8 @@ typedef struct CuArrangeApi {
      * memory of the part and ends with partLetGo, with your mod, and when another project becomes active (CU_ARR_GONE then). */
     int (*partKeep)(const CuHost* self, CuArrPartId part, CuArrKeptPart* out);
     /* Within an edit: writes the kept part to `track`, where it was in time, into the version that is active now. A new id, not
-     * a shared copy any more. What is kept stays, for the case that this edit is undone. */
+     * a shared copy any more. What is kept stays, for the case that this edit is undone. CU_ARR_WRONG_KIND also: the track is in
+     * bars and the part was kept from one in seconds, or the other way round, or the track was switched since. */
     int (*partRestore)(const CuHost* self, CuArrKeptPart kept, CuTrack track, CuArrPartId* out);
     int (*partLetGo)(const CuHost* self, CuArrKeptPart kept);
 
@@ -580,6 +583,11 @@ typedef struct CuArrangeApi {
      * first, rowList has the titles. *undoneOut (NULL: not wanted): how many rows were undone. It stops between two rows when a dialog
      * or a popup is open by then or Cubase is busy otherwise: CU_ARR_BUSY with *undoneOut above 0; what is undone stays undone. */
     int (*rowsUndoAll)(const CuHost* self, uint64_t row, int* undoneOut);
+
+    /* As partCopy, but a shared copy: a change of the notes or controllers in one shows in all, also on another track. Name, mute, colour
+     * and part parameters are each its own. With a transpose per track (cubays.exp.modifiers) one line plays on several tracks at
+     * several pitches. */
+    int (*partCopyShared)(const CuHost* self, CuArrPartId part, CuTrack track, double startPpq, CuArrPartId* out);
 } CuArrangeApi;
 
 static inline const CuArrangeApi* cuGetArrangeApi(const CuHost* host)
@@ -647,7 +655,8 @@ CU_SERVICE_LAYOUT_CHECK(offsetof(CuArrangeApi, partsGlue) == 400, "CuArrangeApi:
 CU_SERVICE_LAYOUT_CHECK(offsetof(CuArrangeApi, partRepeat) == 408, "CuArrangeApi: partRepeat moved");
 CU_SERVICE_LAYOUT_CHECK(offsetof(CuArrangeApi, versionRename) == 416, "CuArrangeApi: versionRename moved");
 CU_SERVICE_LAYOUT_CHECK(offsetof(CuArrangeApi, rowsUndoAll) == 424, "CuArrangeApi: rowsUndoAll moved");
-CU_SERVICE_LAYOUT_CHECK(sizeof(CuArrangeApi) == 432, "CuArrangeApi: size changed (append a function and add its line)");
+CU_SERVICE_LAYOUT_CHECK(offsetof(CuArrangeApi, partCopyShared) == 432, "CuArrangeApi: partCopyShared moved");
+CU_SERVICE_LAYOUT_CHECK(sizeof(CuArrangeApi) == 440, "CuArrangeApi: size changed (append a function and add its line)");
 
 /* The data structs: a field never moves; a new field goes after the last one (the size grows, the line below changes). */
 CU_SERVICE_LAYOUT_CHECK(offsetof(CuArrProject, structSize) == 0, "CuArrProject: structSize moved");

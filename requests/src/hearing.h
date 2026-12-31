@@ -21,10 +21,11 @@ public:
     explicit Hearing(Outside out) : out_(std::move(out)) {}
     ~Hearing() { end("stopped"); }
 
-    // Its id; "" = none of the plug-ins can be heard. What ran before is over.
-    std::string begin(const std::vector<uint64_t>& plugins);
+    // Its id; "" = none of the plug-ins can be heard. What ran before is over. `of`: the plug-in or the track, by its name.
+    std::string begin(const std::vector<uint64_t>& plugins, const std::string& of);
     void tick();
     void stop() { end("stopped"); }
+    std::string waitsFor() const { return did_ == "waiting" ? of_ : std::string(); }        // the name from begin()
     // "did": "waiting" (then "over" is false), "shown", "nobody" (the time is over), "gone", "stopped", or "forgotten".
     Json told(const std::string& id) const;
 
@@ -39,6 +40,7 @@ private:
     Outside out_;
     int count_ = 0;
     std::vector<uint64_t> plugins_;                 // that are listened to
+    std::string of_;
     int64_t until_ = 0;
     std::optional<Taken> taken_;
     std::string did_;                               // "" = none yet
@@ -46,6 +48,7 @@ private:
 
 void useHearing(Hearing::Outside outside);          // for the tests
 void tickHearing();
+std::string hearingWaitsFor();                      // for the panel; "" = nobody waits for a control
 void dropHearing();                                 // for the end of the mod
 
 } // namespace cunductor::requests

@@ -37,7 +37,6 @@ Json Desk::wouldStay(uint64_t round)
 
 std::optional<Json> Desk::goBack(const Client& c, const std::string& round, Agreed agreed)
 {
-    if (!agreed.any()) agreed.everything = !out_.watchesHim();
     for (const Kept& k : kept_)             // he may have changed it since the client read it
         if (const Round* r = rounds_.find(k.round); r && idOf(*r) == round) look(k);
     for (const RoundState& s : told()) {

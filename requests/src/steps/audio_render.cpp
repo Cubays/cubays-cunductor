@@ -75,6 +75,7 @@ public:
         }
         muted_ = whatIsMuted(tracks);
         const std::string file = what_.file.empty() ? host::newRenderPath() : what_.file;
+        if (file.empty()) return { edit::Progress::Status::Nothing, say("nothing can be written in the project's folder") };
         host::Outcome refused;
         job_ = host::render(what_.first.start, what_.end, tracks, file, refused);
         if (!job_) return { refused.later ? edit::Progress::Status::NotNow : edit::Progress::Status::Nothing, whyNot(refused) };
@@ -100,7 +101,7 @@ public:
         if (job_->mutedTracks) found.set("muted_tracks_left_out", job_->mutedTracks);
         if (!job_->others.empty()) found.set("also_heard", alsoHeard(job_->others));
         std::string kept = "The file stays there until it is deleted.";
-        if (what_.file.empty()) kept += " Cunductor removes its own renders older than a week when Cubase starts.";
+        if (host::isRender(job_->file)) kept = "This file is in the listening cache. Cunductor removes cached renders older than a week.";
         *found_ = std::move(found.set("kept", std::move(kept)));
         return edit::Reading{ edit::Result::Applied, edit::Value{ shortText(*job_, levels), {} }, {} };
     }
@@ -175,6 +176,8 @@ MadeStep audioRender(const Json& args, TaskDraft& draft)
         const std::string type = path.extension().string();
         if (!path.is_absolute() || _stricmp(type.c_str(), ".wav") || !std::filesystem::is_directory(path.parent_path(), ec) || std::filesystem::exists(path, ec))
             return noStep("bad_file", "\"file\" is the whole path of a new .wav file, in a folder that is there. Cunductor never writes over a file.");
+    } else if (!host::projectHasFolder()) {
+        return noStep("bad_folder", "The project has no folder yet. Save it first or give the full path of a new WAV file using the file argument.");
     }
 
     edit::Description d;
@@ -187,7 +190,7 @@ MadeStep audioRender(const Json& args, TaskDraft& draft)
     const Words about = seconds && begins ? say("about {0} s", std::max(1ll, std::llround(*seconds - *begins))) : Words();
     const Words of = what.tracks.empty() ? say("whole mix") : what.tracks.size() > kNamedInTitle ? plural((int64_t)what.tracks.size(), say("track")) : Words(panel::cleanText(names, 120));
     d.title = say("Render {0}, {1}", barRange((int)from, (int)to), about.empty() ? of : say(texts::kPair, of, about));
-    d.wanted.text = what.file.empty() ? say("a new file in Cunductor's render folder") : say("a new file, {0}", panel::cleanText(what.file, 150));
+    d.wanted.text = what.file.empty() ? say("a new file in the project's Audio/Cunductor folder") : say("a new file, {0}", panel::cleanText(what.file, 150));
     d.brief = about;
 
     auto found = std::make_shared<Json>();

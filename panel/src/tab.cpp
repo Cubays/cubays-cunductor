@@ -1,4 +1,5 @@
 #include "tab.h"
+#include "activity.h"
 
 #include <algorithm>
 
@@ -14,7 +15,8 @@ constexpr int32_t kPriority = 1090;             // after Terminal
 
 }  // namespace
 
-Tab::Tab(const CuHost* host, View::OnClick onClick, std::function<void()> seen) : H(host), onClick_(std::move(onClick)), seen_(std::move(seen))
+Tab::Tab(const CuHost* host, View::OnClick onClick, std::function<void()> seen, std::function<void(const char*, int)> light)
+    : H(host), onClick_(std::move(onClick)), seen_(std::move(seen)), light_(std::move(light))
 {
     if (!CU_HOST_HAS_FN(H, zoneTabRegisterIn) || !CU_HOST_HAS_FN(H, canvasSetVisibilityCallback) || !CU_HOST_HAS_FN(H, canvasVisible)) return;
     g_tab = this;
@@ -26,6 +28,7 @@ Tab::Tab(const CuHost* host, View::OnClick onClick, std::function<void()> seen) 
     d.priority = kPriority;
     d.canvas = &drawing;
     if (const int rc = H->zoneTabRegisterIn(H, CU_ZONE_RIGHT, &d)) H->log(H, CU_LOG_WARN, "there is no tab, the core did not take it (%d)", rc);
+    else updateLight(data_);
 }
 
 Tab::~Tab()
@@ -90,8 +93,17 @@ PanelView Tab::dataFor(CuCanvas c) const
     return v;
 }
 
+void Tab::updateLight(const PanelView& v)
+{
+    const int next = activity(v);
+    if (lastLight_ == next || g_tab != this) return;
+    if (light_) light_(kTabId, next);
+    lastLight_ = next;
+}
+
 void Tab::set(const PanelView& v)
 {
+    updateLight(v);
     data_ = v;
     for (const auto& [c, view] : views_) view->set(dataFor(c));
 }

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <memory>
 
+#include "cunductor/mixer.h"
 #include "cunductor/modulation.h"
 #include "cunductor/own_change.h"
 #include "plugins_api.h"
@@ -183,8 +184,7 @@ TextValue valueForText(const ParameterPlace& p, const std::string& text)
 bool beginEdit(const ParameterPlace& p)
 {
     g_gesture = {};
-    const bool modulated = ownSetting({ ModulatedValue::Kind::Parameter, p.plugin, p.param }).has_value();
-    g_gesture.change = std::make_unique<OwnChange>(Own{ .what = Own::What::Parameter, .channel = channelOf(p.track), .device = p.plugin, .modulated = modulated });
+    g_gesture.change = std::make_unique<OwnChange>();
     if (plugins::instrumentOf(trackOf(p)) == p.plugin || !p.track || seatOf(p.plugin) != Seat::Unknown) return plugins::beginEdit(p.plugin, p.param);
     g_gesture.watched = trackOf(p) != H->activeTrack() && H->trackWatch(trackOf(p), 1) > 0;
     g_gesture.insert = insertOf(trackOf(p), p.plugin);
@@ -195,7 +195,6 @@ bool beginEdit(const ParameterPlace& p)
 
 bool performEdit(const ParameterPlace& p, double normalized)
 {
-    if (g_gesture.change) g_gesture.change->own.to = normalized;
     if (!g_gesture.insert) return plugins::performEdit(p.plugin, p.param, normalized);
     H->paramPerformEdit(g_gesture.insert, p.param, normalized);
     return true;

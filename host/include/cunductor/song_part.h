@@ -54,8 +54,8 @@ Outcome copyPart(uint64_t part, uint64_t track, double start, uint64_t& copy);
 Outcome cutPart(uint64_t part, double at, uint64_t& before, uint64_t& after);
 // One new part of several of a track, over the gaps too, called as the first from the left.
 Outcome glueParts(const std::vector<uint64_t>& parts, uint64_t& whole);
-// The same track, any place behind the part. shared: a change in one of the two shows in the other.
-Outcome repeatPart(uint64_t part, double start, bool shared, uint64_t& copy);
+// Copies with linked MIDI notes across tracks.
+Outcome sharePart(uint64_t part, uint64_t track, double start, uint64_t& copy);
 Outcome addNotes(uint64_t part, std::vector<Note>& notes);          // fills in the ids; one that has an id is that note again
 enum NoteField : unsigned { kPitch = 1, kVelocity = 2, kChannel = 4, kStart = 8, kLength = 16 };
 Outcome changeNotes(uint64_t part, const std::vector<Note>& notes, unsigned fields);     // by their ids; the other fields stay

@@ -20,6 +20,9 @@ struct Asked {
     ToolResult refusal;                     // what the tool returns instead
 };
 
+// A tool runs synchronously on one worker, even when it polls Cubase several times.
+inline thread_local bool checkAudioPaths = false;
+
 // Finds the Cubase that arguments["instance"] names, or the only one running, and asks its mod.
 Asked askChosen(const Json& arguments, const Request& request, HANDLE cancel);
 

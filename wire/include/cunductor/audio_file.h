@@ -41,6 +41,8 @@ struct Sound {
     double seconds() const { return sampleRate > 0 ? (double)frames() / sampleRate : 0; }
 };
 std::optional<Sound> readSound(const std::string& utf8);      // of the same files
+// Read only [first, end) from a WAV preview.
+std::optional<Sound> readSoundRange(const std::string& utf8, int64_t first, int64_t end);
 bool writeSound(const std::string& utf8, const Sound& sound);      // a new WAV file of floats; false = it is not there
 
 } // namespace cunductor

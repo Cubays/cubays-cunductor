@@ -1,4 +1,4 @@
-// cunductor_changes: what the user has changed by hand.
+// cunductor_changes: recent project edits on request.
 #include "read_texts.h"
 #include "../target.h"
 
@@ -8,8 +8,8 @@ namespace {
 Json schema()
 {
     Json p = Json::object();
-    p.set("since", Json::object().set("type", "string").set("description", "A round (\"r7\", see cunductor_history), or \"open\" for all since the project was opened. Without it: since your last round began, or since you last asked when changes from before that round are still untold."));
-    p.set("max", Json::object().set("type", "integer").set("minimum", 1).set("maximum", 500).set("description", "How many changes, 100 without it."));
+    p.set("since", Json::object().set("type", "string").set("description", "A round (\"r7\", see cunductor_history), or \"open\" for all since the project was opened. Without it: since your last round began."));
+    p.set("max", Json::object().set("type", "integer").set("minimum", 1).set("maximum", 500).set("description", "How many lines, 25 without it. With more of them fewer changes are put together into one."));
     p.set("instance", instanceProperty());
     return Json::object().set("type", "object").set("properties", std::move(p)).set("additionalProperties", false);
 }
@@ -22,7 +22,7 @@ ToolResult call(const Json& arguments, const Caller& caller)
     request.waitMs = kLongReadMs;
     const Asked asked = askChosen(arguments, request, caller.cancel);
     if (!asked.instance) return asked.refusal;
-    return { answerOf(asked, "The user's own changes, newest first; yours are not among them. \"undone\": they have taken it back, so it is not in the project."), false };
+    return { answerOf(asked, "Recent changes: first what is louder, deleted, muted or unmuted, then the rest, both the newest first. Equal changes are one line: \"count\" things, \"times\" when it was done to them more than once, \"from_bar\" to \"to_bar\" where they lie now. \"now\" is the volume of an audio event at this moment; Cubase does not keep the one before. \"not_shown\" counts what found no room: ask again with a larger \"max\". For MixConsole rows, \"during_task\" marks an editing round or the five seconds after it. Neither its presence nor its absence identifies the author. \"undone\": the change is no longer applied."), false };
 }
 
 } // namespace
@@ -30,11 +30,10 @@ ToolResult call(const Json& arguments, const Caller& caller)
 extern const Tool changes;
 const Tool changes = {
     "cunductor_changes",
-    "Cubase: what the user changed",
-    "Tells what the user has changed in the project by hand since your last round: which value, part, track, plug-in or sound, with the old and the new value where there is one. "
-    "\"user_changed\" in any answer is the number of changes you have not asked for yet. \"not_told\" says what could not be compared. Never told: what is chosen in an effect's own window and is "
-    "no parameter, what was changed inside an instrument but for another preset and what a history has, and what was undone and then overwritten. "
-    "Not needed when the user has said that they touch nothing, or that you may overwrite what they change. Changes nothing.",
+    "Cubase: recent project edits",
+    "Lists recent edits since your last round by default, with old and new values when available. MixConsole rows can include AI edits. The during_task flag indicates timing only. "
+    "For \"do it as I just did\" and \"what have I changed\"; not needed otherwise. Never told, as no history has it: mute, solo, faders and outputs of MIDI tracks, expression maps, another instrument or sound, "
+    "what is chosen in a plug-in's own window and is no parameter, and what was undone and then overwritten; read how it is now instead. Changes nothing.",
     Tool::Effect::Reads,
     schema,
     call,

@@ -33,6 +33,7 @@ struct MixChange {
     bool value = false;             // else only what the title says: a plug-in loaded, moved, removed, a preset applied
     bool parameter = false;         // of a plug-in
     bool gone = false;              // the plug-in, send or channel is not there any more
+    bool fader = false;             // the volume of a channel
     uint64_t device = 0, channel = 0, track = 0;    // 0 = not known
     uint32_t tag = 0;               // which value of the device
     std::optional<double> old, now; // 0..1
@@ -42,12 +43,16 @@ struct MixChange {
 std::optional<std::vector<MixChange>> mixChanges(uint64_t row);
 
 struct EditItem {
-    std::string what;               // "part deleted", "notes changed" ...
-    int count = 1;
+    std::string what;               // "part deleted", "note changed" ...
+    int count = 1;                  // of things without a name
     uint64_t track = 0;             // 0 = not in the project now
     std::string name, oldName, part, trackName, fromTrack;
 };
 // Empty list = Cubase's title says all there is.
 std::optional<std::vector<EditItem>> editItems(uint64_t row);
+
+// What only Cubase's title says of a row in which something was "changed".
+enum class Titled { Other, Muted, Unmuted, Volume };
+Titled titled(const std::string& title);
 
 } // namespace cunductor::host

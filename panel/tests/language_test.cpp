@@ -19,6 +19,7 @@ void testHead(float w)
         for (const bool working : { false, true }) {
             PanelView v;
             v.permission = { s, "Studio", {}, working };
+            v.waitsFor = "Serum 2";
             const HeadLayout l = makeHead(v, w, wide);
             CHECK(!l.heading.cut && !l.line.cut && within(l.modes[1].rect, { 0, 0, w, l.height }) && l.modes[0].rect.x == kMargin);
             for (const HeadLayout::Button& b : l.modes) CHECK(wide(b.text, CU_FONT_LABEL) + 12 <= b.rect.w);
@@ -34,7 +35,10 @@ void testPages(float w)
         CHECK(!makeEmpty(none, { 0, 90, w, 300 }, wide).text.cut);
     }
     none.marks = true;
+    none.audioCheck = false;
     const ListLayout list = makeList(none, { 0, 90, w, 300 }, wide);
+    CHECK(apart(list.audio, list.clear) && within(list.audio, { 0, 90, w, 300 }));
+    CHECK(wide(own(texts::kAudioCheck), CU_FONT_LABEL) + 12 <= list.audio.w && wide(own(texts::kAudioQueued), CU_FONT_LABEL) + 12 <= list.audio.w);
     CHECK(within(list.clear, { 0, 90, w, 300 }) && wide(own(texts::kClearMarks), CU_FONT_LABEL) + 12 <= list.clear.w);
     PanelView v;
     v.opened = example();

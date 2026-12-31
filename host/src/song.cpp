@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 
-#include "cunductor/own_change.h"
 #include "cunductor/texts.h"
 #include "arrange_api.h"
 #include "internal.h"
@@ -149,7 +148,6 @@ Outcome openEdit(uint64_t song) { return A ? outcome(A->begin(H, song)) : Outcom
 Outcome closeEdit(const std::string& title, uint64_t& row)
 {
     row = 0;
-    const OwnChange change({ .what = Own::What::Edit });
     const int status = A->commit(H, title.c_str(), &row);
     if (status == CU_ARR_OK) return { true, {} };
     if (CuArrError e{ sizeof e }; CU_SVC_HAS_FN(CuArrangeApi, A, lastError) && A->lastError(H, &e) == CU_ARR_OK && e.status != CU_ARR_OK) {

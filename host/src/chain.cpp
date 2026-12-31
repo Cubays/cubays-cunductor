@@ -170,7 +170,7 @@ ChainWritten loadPlugin(uint64_t channel, int slot, const PluginLoad& want, bool
     CuPluginStateView state{};
     if (want.state) load.state = &(state = viewOf(*want.state));
     std::optional<OwnChange> change;
-    if (!tryOnly) change.emplace(Own{ .what = Own::What::Slot, .channel = channel });
+    if (!tryOnly) change.emplace();
     const int status = C->load(H, channel, slot, &load, &now);
     ChainWritten w = chainWritten(status);
     if (status == CU_CHAIN_WRONG_KIND && slot >= kGateSlot && !isModulatorSlot(slot)) w.why = say("it does not fit this place of the channel strip");
@@ -178,7 +178,6 @@ ChainWritten loadPlugin(uint64_t channel, int slot, const PluginLoad& want, bool
     const bool loaded = w.how == How::Done || w.how == How::NoSettings || w.how == How::CannotTell;
     if (!tryOnly && want.again && loaded && now.device && now.device != load.replaces) plugins::isBack(want.again, now.device);
     w.device = plugins::known(now.device);
-    if (change) change->own.device = w.device;
     if (!tryOnly && w.how != ChainWritten::How::NotNow) log("load: " + (w.why.empty() ? "done" : w.why.en()) + ", " + std::to_string((int)now.ms) + " ms");
     return w;
 }
@@ -188,7 +187,7 @@ ChainWritten removePlugin(uint64_t channel, int slot, uint64_t device, bool tryO
     if (!C) return { ChainWritten::How::Refused, g_missing };
     CuChainLoaded now{ sizeof now };
     std::optional<OwnChange> change;
-    if (!tryOnly) change.emplace(Own{ .what = Own::What::Slot, .channel = channel });
+    if (!tryOnly) change.emplace();
     ChainWritten w = chainWritten(C->remove(H, channel, slot, plugins::standing(device), tryOnly ? CU_CHAIN_CHECK_ONLY : 0, &now));
     w.device = plugins::known(now.device);
     return w;
@@ -206,7 +205,7 @@ bool turnInsert(uint64_t track, uint64_t device, InsertSwitch which, bool on)
     const Watched watched(t);
     const CuInsert insert = insertOf(t, device);
     if (insert) {
-        const OwnChange change({ .what = Own::What::Slot, .channel = channelOf(track), .device = device });
+        const OwnChange change;
         (which == InsertSwitch::On ? H->setInsertActive : H->setInsertBypassed)(insert, on);
     }
     return insert != nullptr;

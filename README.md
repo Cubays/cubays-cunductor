@@ -4,15 +4,15 @@ English | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [�
 
 Lets AI clients on this computer read and change the open project, through a local MCP server.
 
-Pre-release: it works, and it can still change from version to version.
-
 ## What it does
 
 - **Read**: tracks with their plug-ins and parameters, EQ, channel strip, modulators, Quick Controls and Sampler Track sound, notes, audio events with the volume curve and fade shapes inside them, pattern events and the patterns they play, tempo and time signature, markers, chords, arranger sections, what you have selected or marked, and the project's name.
 - **Listen**: bars of the whole mix, or of several chosen tracks in one go, each measured by itself and all together, as their own channels give them or as they sound in the mix; as measurements, and as sound for a client that can hear. It also says when a track with MIDI notes sounds an octave or more above or below them, and which muted group or output keeps a track silent.
+- **Spectrum**: compare frequency bands across tracks from one of the last 16 previews, by bar, beat or milliseconds. The AI reads the cached sound without rendering again. Beats are estimated within each bar. Strong levels in the same band do not prove masking.
+- **Watch the level**: while you play the song, the main output or the tracks you name, and then the places over 0 dB, from bar and beat to bar and beat, how much and how often. Without playing or stopping anything.
 - **Export**: stems by Cubase's own export, a WAV file for each named track and the whole mix if wanted (named after the project, or as you say), from the same start and equally long, at 16, 24 or 32 bit, with or without groups and master, into a new folder in the project's `Mixdown` folder or another folder.
 - **Show a control**: ask the AI to listen, move the control once in the plug-in's window, and it knows which parameter you mean.
-- **Change**: tracks and Track Versions with their names, notes and MIDI parts, audio events with their volume curve, fade shapes and Cubase's offline processes, audio files (Follow Tempo, tempo, length), Sampler Tracks, the mixer, plug-ins, modulators, Quick Controls and routing, automation (also a whole curve higher or lower), tempo, markers, chords, arranger sections and bars.
+- **Change**: tracks and Track Versions with their names, notes and MIDI parts (also shared copies on several tracks), audio events with their volume curve, fade shapes and Cubase's offline processes, audio files (Follow Tempo, tempo, length), Sampler Tracks, the mixer, plug-ins, modulators, Quick Controls and routing, automation (also a whole curve higher or lower), tempo, markers, chords, arranger sections and bars.
 - **Commands**: Cubase's own commands and your macros, found and run by name. What opens a window or a dialog, opens, saves, closes, exports, quits, records or undoes is not run.
 - **Rounds**: one round is all that a client does for one message. The panel lists the rounds of the active project with the old and the new values, and puts a round back.
 - **Highlights**: the tracks, MIDI parts and audio events that the last round wrote have a yellow frame in the project window.
@@ -22,7 +22,7 @@ Pre-release: it works, and it can still change from version to version.
 Requirements:
 
 - Cubase Pro 16.0.10 (build `16.0.10.208`), a licensed copy. Cunductor and Cubays never touch Cubase's licensing. Not affiliated with Steinberg.
-- [Cubays 1.3.0-pre.11](https://github.com/Cubays/cubays/releases/tag/v1.3.0-pre.11) or later. It is a pre-release too: the stable Cubays 1.2.1 refuses Cunductor.
+- Cubays 1.3.0 or later.
 - An AI client on the same computer that speaks MCP (the Model Context Protocol) over stdio.
 
 1. Close Cubase and run the setup of Cubays.
@@ -61,6 +61,8 @@ Then open a project and try it:
 
 **The panel** is the tab "Cunductor" in the Right Zone. The key command "Show Cunductor" opens the same in a window, and that window also comes up when a client asks for a round while the tab is not on the screen.
 
+The blue light stays on between tasks in the same AI round. When the round ends, wait for the yellow five-second countdown to finish before editing. You can still use Cubase during the countdown.
+
 **Allowing changes.** There are two modes, with a switch in the panel. In **Read only**, the default, a client reads the project and changes something only after "Allow this round" has been pressed; the permission ends with the round. Playing and stopping, moving the cursor and the locators, selecting something and opening an editor are no changes of the project and work in Read only too. In **Go ahead** changes run at once.
 
 **Put back this round** takes a round back. What stands in Cubase's Edit History goes with Cubase's own Undo, and newer rounds above it go too. Mixer values, EQ, channel strip, plug-ins, their settings and routing get their old values again. What you have changed yourself since stays, unless you tell the AI that everything is to go, or that it may overwrite what you change. The history is kept until Cubase is closed. After a project was closed and opened again its rounds can still be read, but no longer put back; a project that was never saved starts anew.
@@ -85,7 +87,6 @@ Settings > Mods > Cunductor. A change takes effect at once.
 | Share with AI clients | `shareWithAi` | on | Off: every request is refused, and nothing about the project leaves Cubase. |
 | Changes by AI clients | `mode` | Read only | Read only or Go ahead (see Usage). The panel has the same switch. |
 | Highlight changes by AI clients | `marks` | on | The yellow frames. |
-| Watch my changes | `watchMyChanges` | on | Off: AI clients hear of your own changes only when they ask, from Cubase's two histories, and putting a round back goes over them without asking. |
 
 ## Limits
 
@@ -104,8 +105,11 @@ Settings > Mods > Cunductor. A change takes effect at once.
 - Cubase stops playing and does not answer while it renders for listening or exports. Listening is refused while Stereo Out is muted.
 - An export through groups can leave a new row in the MixConsole History: do not undo it.
 - Notes played on a MIDI keyboard right before a listening or an export can ring into it with some plug-ins.
-- Bars that the AI turns into audio without naming a file lie in `%APPDATA%\Cubays\renders\Cunductor` and are deleted after a week. If the project uses one from there, Cubase's **Media > Prepare Archive** copies it in.
+- Ask the AI to keep the preview you just heard, or only one track from it. Do this before closing the project or reloading Cunductor. The saved WAV stays in Audio/Cunductor. Keeping the same preview again reuses an identical copy.
+- In the rounds list, click **Check audio paths** to ask the AI on its next Cunductor call to report temporary audio references and any plug-in paths it cannot verify. Click again to cancel. The button itself does not scan or change files.
+- By default, rendered WAV files stay in the project’s Audio/Cunductor folder. Only listening and analysis use temporary files. You can still choose a different output path. If the project has no folder, save it or specify a path. Cunductor clears cached listening files and older temporary renders after a week. It copies cached files into Audio when loading them on a Sampler Track. External samples keep their original paths. For existing references to the cache, use Cubase’s **Media > Prepare Archive**.
 - Which octave a track sounds in is said only when it is sure, so not for chords, drums, fewer than four single notes or fewer than three different pitches, and it can still be wrong now and then.
+- The meters follow playback while the watch is active. Exports do not move them. Positions are accurate to about 0.1 seconds. A channel with no signal has no peak value. If the channel is muted, the result can say so.
 
 ### What the AI cannot do
 
@@ -113,6 +117,7 @@ Settings > Mods > Cunductor. A change takes effect at once.
 - Add a plug-in as an offline process. It uses Cubase's own, and can read and take off one that is a plug-in. The settings of a process it runs become the ones Cubase last used.
 - Set the second of two articulations of the same kind that have the same symbol or text in an expression map.
 - Copy or move bars with more than 2000 tempo points, or while the tempo or signature track is locked.
+- Copy a MIDI part between a track that counts in bars and one that counts in seconds (linear time base). It can make a new part there and write the notes into it.
 
 ### Changes
 
@@ -120,7 +125,7 @@ Settings > Mods > Cunductor. A change takes effect at once.
 - Importing the same file again can add a second Pool entry. Without a project audio folder a file with another sample rate is used unconverted.
 - A copy of an audio event that lands on other events does not always lie on top of them.
 - If you move the same fader within about 0.3 seconds of the AI, both moves become one row in the MixConsole History. While the AI sets a value that a modulator moves, a change of yours on that value within the same second can be lost.
-- When Cubase stands still for more than 5 seconds after a change by the AI, such as after adding a track, that change can be told as yours.
+- Cubase can add MixConsole history entries late. Cunductor marks entries during an AI round and for five seconds afterwards. Timing alone cannot tell who made an edit.
 
 ### Putting back
 
@@ -160,7 +165,7 @@ cmake -S . -B build -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build
 ```
 
-The staged mod folder (`mod.json`, `cunductor.dll`, `CHANGELOG.md`, `CHANGELOG.zh-CN.md`, `cunductor-mcp.exe`, `licenses\`) and `cunductor-0.7.0.zip` come out in `dist\`. To install, copy
+The staged mod folder (`mod.json`, `cunductor.dll`, `CHANGELOG.md`, `CHANGELOG.zh-CN.md`, `cunductor-mcp.exe`, `licenses\`) and `cunductor-0.8.0.zip` come out in `dist\`. To install, copy
 `dist\cunductor` to `%APPDATA%\Cubays\mods\cunductor`, or use Cubays' "Install .zip". The mod is built against the Cubays mod
 SDK in `sdk/` (MIT); `sdk/CUBAYS_VERSION` names the Cubays version that copy came from. The guide for mod authors is `sdk/docs/MODS.md` (task index: `sdk/docs/API-INDEX.md`).
 

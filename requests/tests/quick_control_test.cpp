@@ -147,9 +147,12 @@ void hearsWhatHeTurns()
     s.listens();
     C::Device& filter = *s.cubase.device(s.lead, 0);
     filter.value = 0.5;
-    const Json begun = s.ask("{'track':'" + s.t + "'}");
+    const Json begun = s.ask("{'track':'" + s.t + "','hint':'  Turn\\n the cutoff  '}");
     const std::string id = begun["hearing"].str();
     CHECK(begun["did"].str() == "waiting" && !begun["over"].boolOr(true) && s.cubase.hearing.size() == 2);
+    s.w.tabSeen = true;
+    s.w.desk->showPanel(true);
+    CHECK(!s.w.isUp && s.w.view.waitsFor == "Lead  ·  AI  Turn the cutoff");                     // he sees that somebody waits ...
     CHECK(s.after(id, 1000)["did"].str() == "waiting");
     s.cubase.touched.push_back({ filter.id, C::kParam });
     filter.value = 0.6;
@@ -157,6 +160,8 @@ void hearsWhatHeTurns()
     filter.value = 0.75;                                    // he goes on turning
     CHECK(s.after(id, 800)["did"].str() == "waiting");
     const Json r = s.after(id, 2000);
+    s.later();
+    CHECK(s.w.view.waitsFor.empty());                       // ... and no longer than that
     CHECK(r["did"].str() == "shown" && r["over"].boolOr(false) && r["plugin"]["id"].str() == s.filter() && r["track"]["id"].str() == s.t);
     CHECK(r["parameter"]["id"].intOr(0) == C::kParam && r["parameter"]["name"].str() == "Mix" && r["parameter"]["value"].numberOr(0) == 0.75 && r["parameter"]["before"]["value"].numberOr(0) == 0.5);
     CHECK(r["parameter"]["text"].str() == "75 %" && r["parameter"]["before"]["text"].str() == "50 %" && s.cubase.hearing.empty() && s.cubase.quick.empty() && s.due < 0);
@@ -169,8 +174,12 @@ void endsByItself()
     QuickWorld s;
     s.listens();
     std::string id = s.ask("{'plugin':'" + s.filter() + "'}")["hearing"].str();
+    CHECK(hearingWaitsFor() == "Filter");
+    s.w.desk->showPanel(true);
+    CHECK(s.w.isUp && s.w.view.waitsFor == "Filter");
     CHECK(s.cubase.hearing.size() == 1 && s.after(id, 4 * 60 * 1000)["did"].str() == "nobody" && s.cubase.hearing.empty() && s.due < 0);
 
+    CHECK(hearingWaitsFor().empty());
     const std::string first = s.ask("{'plugin':'" + s.filter() + "'}")["hearing"].str();
     id = s.ask("{'plugin':'" + s.pluginIdOf(s.lead, 1) + "'}")["hearing"].str();           // the next one ends it
     CHECK(s.cubase.hearing.size() == 1 && s.ask("{'hearing':'" + first + "'}")["did"].str() == "forgotten");

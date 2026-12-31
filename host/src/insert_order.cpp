@@ -29,7 +29,7 @@ ChainWritten moveInsert(uint64_t channel, int from, int to, uint64_t device, boo
     if (const std::string why = moveMissing(); !why.empty()) return { ChainWritten::How::Refused, why };
     CuChainMoved moved{ sizeof moved };
     std::optional<OwnChange> change;
-    if (!tryOnly) change.emplace(Own{ .what = Own::What::Slot, .channel = channel });
+    if (!tryOnly) change.emplace();
     const ChainWritten w = chainWritten(C->moveSlot(H, channel, from, to, plugins::standing(device), tryOnly ? CU_CHAIN_CHECK_ONLY : 0, &moved));
     if (crossed) *crossed = moved.crossedFader;
     return w;
@@ -39,7 +39,7 @@ ChainWritten orderInserts(uint64_t channel, const std::vector<uint64_t>& order, 
 {
     if (const std::string why = moveMissing(); !why.empty()) return { ChainWritten::How::Refused, why };
     std::optional<OwnChange> change;
-    if (!tryOnly) change.emplace(Own{ .what = Own::What::Slot, .channel = channel });
+    if (!tryOnly) change.emplace();
     std::vector<CuDeviceId> now;
     for (const uint64_t device : order) now.push_back(plugins::standing(device));
     static const CuDeviceId kNone = 0;

@@ -5,6 +5,7 @@
 #include "../src/steps/sampler_values.h"
 #include "chain_world.h"
 #include "cunductor/audio_event.h"
+#include "cunductor/render_folder.h"
 #include "cunductor/sampler.h"
 
 using namespace cunductor;
@@ -104,6 +105,53 @@ void newTrack()
     s.his();
     s.putBack();
     CHECK(s.cubase.track("Clap") && s.was(s.cubase.track("Clap")->handle).file == s.clap && s.stepState(0) == "kept" && s.stepState(1) == "changed_since");
+}
+
+// A legacy render or a listening used as a sample must survive cache cleanup.
+void aRenderIsCopied()
+{
+    SamplerWorld s;
+    const std::filesystem::path song = s.folder / "song";
+    std::filesystem::create_directories(s.folder / "renders");
+    std::filesystem::create_directories(song);
+    host::useRenderFolder((s.folder / "renders").string());
+    const std::string render = s.wav("renders/render-1.wav", 1);
+    s.cubase.folder = "";
+    CHECK(s.refused("[" + s.on("Drums", "'file':" + s.quoted(render)) + "]").starts_with("bad_file: Cunductor deletes cached renders"));
+    const auto blocked = s.folder / "blocked";
+    std::filesystem::create_directory(blocked);
+    std::ofstream(blocked / "Audio") << "occupied";
+    s.cubase.folder = blocked.string();
+    s.run("[" + s.on("Drums", "'file':" + s.quoted(render)) + "]");
+    CHECK(s.was(s.drums).file == s.clap && !s.step(0).has("copied"));
+    s.w.finish();
+    s.cubase.folder = song.string();
+    s.run("[" + s.on("Drums", "'file':" + s.quoted(render)) + "]");
+    const std::string copy = (song / "Audio" / "render-1.wav").string();
+    CHECK(s.w.windowState() == TaskState::Done && s.was(s.drums).file == copy && std::filesystem::exists(copy) && std::filesystem::exists(render) && s.step(0)["copied"].str().starts_with("The file is copied"));
+    CHECK(s.step(0)["file"].str() == copy);
+    s.his();
+    s.putBack();
+    CHECK(s.was(s.drums).file == s.clap);
+    s.run("[" + s.on("Drums", "'file':" + s.quoted(render)) + "]");         // the copy is there already
+    CHECK(s.was(s.drums).file == copy);
+    s.w.finish();
+    s.was(s.drums).values[(int)S::Coarse] = 3;
+    CHECK(s.refused("[" + s.on("Drums", "'file':" + s.quoted(render)) + "]").starts_with("no_change:"));
+    CHECK(s.is(s.drums, S::Coarse, 3));
+    std::fstream(render, std::ios::binary | std::ios::in | std::ios::out).seekp(-1, std::ios::end).put('x'); // same size, different data
+    s.run("[" + s.on("Drums", "'file':" + s.quoted(render)) + "]");
+    CHECK(s.was(s.drums).file == (song / "Audio" / "render-1 (2).wav").string());
+    s.w.finish();
+    s.run("[" + s.on("Drums", "'file':" + s.quoted(s.bell)) + "]");
+    CHECK(s.was(s.drums).file == s.bell && !s.step(0).has("copied"));       // any other file stays where it is
+    s.w.finish();
+    std::filesystem::create_directory(s.folder / "renders" / "render-2");
+    const auto stem = s.wav("renders/render-2/stem.wav", 1);
+    s.run("[" + s.on("Drums", "'file':" + s.quoted(stem)) + "]");
+    CHECK(s.was(s.drums).file == (song / "Audio" / "stem.wav").string());
+    CHECK(std::ifstream(copy, std::ios::binary).seekg(-1, std::ios::end).get() == 0x60);
+    host::useRenderFolder("");
 }
 
 void anotherSound()
@@ -275,6 +323,7 @@ void samplerStepTests()
 {
     valueTexts();
     newTrack();
+    aRenderIsCopied();
     anotherSound();
     someValues();
     fromEvent();

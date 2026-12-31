@@ -2,7 +2,9 @@
 
 #include <cubays/service_mixer_history.h>
 
-#include <utility>
+#include <algorithm>
+#include <deque>
+#include <optional>
 
 #include "cunductor/parameter.h"
 #include "cunductor/what_changed.h"
@@ -11,34 +13,51 @@
 namespace cunductor::host {
 namespace {
 
-OwnListener* g_listener = nullptr;
+constexpr int kDay = 24 * 60 * 60;
+constexpr size_t kMost = 1000;
 
-bool inMixer(Own::What w) { return w != Own::What::Edit && w != Own::What::Undo && w != Own::What::MidiOut && w != Own::What::ExpressionMap; }
+struct Span {
+    int began, ended;
+    bool has(int second) const { return (second - began + kDay + 1) % kDay - 1 <= (ended - began + kDay) % kDay + kHistoryGraceSeconds; }
+};
+std::deque<Span> g_wrote;               // the newest last
 
-// Cubase makes one row of what moves the same value within ten seconds: his next move there gets a row of its own.
-void keepApart()
+std::optional<int> g_roundStart;
+
+void remember(int began, int now)
 {
-    const CuMixerHistoryApi* api = cuGetMixerHistoryApi(H);
-    if (api && CU_SVC_HAS_FN(CuMixerHistoryApi, api, keepApart)) api->keepApart();
+    if (!g_wrote.empty() && g_wrote.back().has(began)) g_wrote.back().ended = now;
+    else g_wrote.push_back({ began, now });
+    if (g_wrote.size() > kMost) g_wrote.pop_front();
 }
 
 } // namespace
 
-void listenToOwn(OwnListener* listener) { g_listener = listener; }
-
-OwnChange::OwnChange(Own o) : own(std::move(o))
+void editingRound(bool active)
 {
-    own.began = secondNow();
-    if (g_listener) g_listener->before(own);
-    if (inMixer(own.what)) resetMergeWindow();
+    if (active == g_roundStart.has_value()) return;
+    if (active) g_roundStart = secondNow();
+    else {
+        remember(*g_roundStart, secondNow());
+        g_roundStart.reset();
+    }
 }
+
+OwnChange::OwnChange() : began_(secondNow()) { resetMergeWindow(); }
 
 OwnChange::~OwnChange()
 {
     if (dropped_) return;
-    if (inMixer(own.what)) keepApart();
-    own.ended = secondNow();
-    if (g_listener) g_listener->after(own);
+    // Cubase makes one row of what moves the same value within ten seconds: his next move there gets a row of its own.
+    const CuMixerHistoryApi* api = cuGetMixerHistoryApi(H);
+    if (api && CU_SVC_HAS_FN(CuMixerHistoryApi, api, keepApart)) api->keepApart();
+    if (!g_roundStart) remember(began_, secondNow());
+}
+
+bool wroteAround(int second)
+{
+    if (g_roundStart && Span{ *g_roundStart, secondNow() }.has(second)) return true;
+    return std::any_of(g_wrote.begin(), g_wrote.end(), [&](const Span& s) { return s.has(second); });
 }
 
 } // namespace cunductor::host

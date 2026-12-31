@@ -88,7 +88,7 @@ public:
         const host::KeptState set = now->device && !now->missing ? host::readState(now->device) : nullptr;
         if (!other && (!now->device || alike(left_, set) != Alike::No)) return checkOf(change(channel, now->device, true));
         const Words moved = other ? Words() : settingsMoved(plug_->track, now->device, plug_->name);
-        const edit::Check c = over ? checkOf(change(channel, now->device, true)) : !moved.empty() ? refuses(moved) : refuses(other ? inSlot(*now) : say("the settings of {0} were changed", plug_->name), edit::Refusal::HasChanged);
+        const edit::Check c = over ? checkOf(change(channel, now->device, true)) : !moved.empty() ? refuses(moved) : refuses(other ? changedSlot(*now) : say("the settings of {0} were changed", plug_->name), edit::Refusal::HasChanged);
         return withHis(c, { !now->device ? say("empty") : other ? Words(now->name) : settingsText(now->name, set), {} }, [slot = plug_->slot, now = *now, set] {
             if (!now.device) return std::string();
             Json again = keptAs(now.name, set);
@@ -194,10 +194,21 @@ private:
     }
 
     static Words inSlot(const host::Slot& now) { return now.device ? say("\"{0}\" is in the slot now", now.name) : say("the slot is empty now"); }
+    Words changedSlot(const host::Slot& now) const
+    {
+        if (now.device && now.identity == plug_->identity && now.device != plug_->device)
+            return say("a different instance of \"{0}\" is in the slot now", now.name);
+        return inSlot(now);
+    }
+
     bool asRead(const host::Slot& now) const { return now.device == old_.device || now.identity == old_.identity; }
     bool isBare(const host::Slot& now) const { return bare_ && now.device == bare_; }
     // What this step has left there: the new plug-in, or the old one without its settings, or nothing at all.
-    bool goesBackFrom(const host::Slot& now) const { return now.identity == plug_->identity || isBare(now) || (!now.device && kept_); }
+    bool goesBackFrom(const host::Slot& now) const
+    {
+        const bool ours = now.device == plug_->device && now.identity == plug_->identity;
+        return ours || isBare(now) || (!now.device && kept_);
+    }
     void note(const host::ChainWritten& old)
     {
         bare_ = old.how == host::ChainWritten::How::NoSettings ? old.device : 0;
@@ -256,7 +267,7 @@ private:
     {
         const std::optional<host::Slot> now = host::readSlot(channel, plug_->slot);
         if (!now) return { edit::Progress::Status::Nothing, say("the track has no such slot") };
-        if (!over_ && !goesBackFrom(*now)) return { edit::Progress::Status::Nothing, inSlot(*now) };
+        if (!over_ && !goesBackFrom(*now)) return { edit::Progress::Status::Nothing, changedSlot(*now) };
         const host::ChainWritten w = change(channel, now->device, false);
         if (w.how != host::ChainWritten::How::NotNow && w.how != host::ChainWritten::How::Refused) note(w);
         why_ = w.how == host::ChainWritten::How::NotNow ? Words() : w.why;

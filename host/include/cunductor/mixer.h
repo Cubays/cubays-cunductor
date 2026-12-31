@@ -42,7 +42,6 @@ struct MixSwitches {
     bool solo = false;                      // also along with another channel
 };
 std::optional<MixSwitches> readSwitches(uint64_t channel);
-bool leavesRow(uint64_t channel, MixValue which);   // in the MixConsole History; also when the channel has no such value
 
 enum class Curve { None, Holds, Unknown };  // whether automation takes a new value back
 struct MixAutomation {

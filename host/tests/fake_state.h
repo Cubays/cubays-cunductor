@@ -11,6 +11,7 @@
 #include <cubays/service_global.h>
 #include <cubays/service_history.h>
 #include <cubays/service_marks.h>
+#include <cubays/service_meters.h>
 #include <cubays/service_mixdown.h>
 #include <cubays/service_mixer.h>
 #include <cubays/service_mixer_history.h>
@@ -91,6 +92,7 @@ void followCurves();                        // a UI turn of the automation
 bool curveMoves(const FakeCubase::Track& track, const FakeCubase::Curve& c);
 double curveAt(const FakeCubase::Curve& c, double at);      // of two points at one place the later one
 void fakeChain(CuChainApi& chain);
+void fakeMeters(CuMetersApi& meters);
 void fakeInserts(CuHost& host);             // as CuHost reads them
 void fakePlugins(CuPluginsApi& plugins);
 void fakeSong(CuSongApi& song);

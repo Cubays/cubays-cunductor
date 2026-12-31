@@ -161,12 +161,6 @@ std::optional<MixSwitches> readSwitches(uint64_t channel)
     return MixSwitches{ s.ownMute != 0, s.soloed != 0 };
 }
 
-bool leavesRow(uint64_t channel, MixValue which)
-{
-    CuMixChannelInfo i{ sizeof i };
-    return !M || M->info(channel, &i) != CU_MIX_OK || !(i.values & bit(which)) || (i.historyValues & bit(which));
-}
-
 MixAutomation mixAutomation(uint64_t channel, MixValue which)
 {
     CuMixAutomation a{ sizeof a };
@@ -199,9 +193,7 @@ MixWritten writeMix(uint64_t channel, MixValue which, double value, bool onlyThi
     if (which == MixValue::Mute) want.mute = value != 0;
     if (which == MixValue::Solo) want.solo = value != 0;
     if (onlyThis) want.flags = CU_MIX_ONLY_THIS;
-    const bool level = which == MixValue::Volume, modulated = (level || which == MixValue::Pan) && ownSetting({ level ? ModulatedValue::Kind::Volume : ModulatedValue::Kind::Pan, channel });
-    OwnChange change({ .what = Own::What::Mix, .channel = channel, .value = which, .others = onlyThis ? std::vector<uint64_t>() : linkedTo(channel, which),
-                       .to = mixPlace(channel, which, value), .text = mixText(channel, which, value), .modulated = modulated });
+    const OwnChange change;
     const int status = M->set(H, channel, &want, nullptr);
     if (status >= 0) return { MixWrite::Done, {} };
     if (status == CU_MIX_LINKED) return { MixWrite::OnlyWithOthers, {} };

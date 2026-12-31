@@ -7,17 +7,21 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <map>
 
 #include "cunductor/audio_event.h"
 #include "cunductor/host.h"
 #include "cunductor/song_part.h"
 #include "cunductor/song_track.h"
+#include "cunductor/track_names.h"
 #include "cunductor/track_version.h"
+#include "cunductor/unseen.h"
 #include "curve_read.h"
 #include "expression_read.h"
 #include "list.h"
 #include "messages_of.h"
 #include "patterns_read.h"
+#include "shared_read.h"
 #include "steps/names.h"
 #include "steps/outside.h"
 
@@ -47,6 +51,10 @@ struct Reader {
     int moreParts = 0;
     Json parts = Json::array();
     PatternsRead patterns;
+    std::optional<host::SharedParts> shared;            // while the parts of all tracks are looked through, and then
+    host::TrackNames names;
+    bool looked = false;
+    std::map<uint64_t, uint64_t> toldIn;                // of a shared copy: the part of this answer that says where the others are
 
     static Reply no(const char* reason, std::string why) { return Reply::good(Json::object().set("cannot_read", reason).set("why", std::move(why))); }
     static Reply notFound(host::Found f) { return Reply::refused(f == host::Found::OldId ? code::oldId : f == host::Found::UnknownId ? code::unknownId : code::gone); }
@@ -116,6 +124,12 @@ struct Reader {
         Json j = Json::object().set("id", host::partId(id)).set("name", p->name).set("start", place(p->start)).set("end", place(p->end)).set("notes", count);
         if (count) j.set("lowest", pitchName(low)).set("highest", pitchName(high));
         if (count && !mixed && channel) j.set("channel", channel + 1);
+        if (const auto told = toldIn.find(id); told != toldIn.end()) {
+            j.set("shared_like", host::partId(told->second));
+        } else if (const std::vector<uint64_t> others = shared->of(id); !others.empty()) {
+            j.set("shared_with", sharedResult(others, names));
+            for (const uint64_t other : others) toldIn[other] = id;
+        }
         if (p->selected) j.set("selected", true);
         if (p->muted) j.set("muted", true);
         if (p->locked) j.set("locked", true);
@@ -149,6 +163,11 @@ struct Reader {
             if (auto r = begin()) return r;
         } else if (const auto s = host::readSong(); !s || s->id != song) {
             return Reply::refused(code::changing);
+        }
+        for (const auto start = std::chrono::steady_clock::now(); !list.empty() && !looked;) {
+            if (!shared) shared.emplace(), names = host::readTrackNames();
+            looked = !shared->next();
+            if (std::chrono::steady_clock::now() - start > kSlice) return std::nullopt;
         }
         for (const auto start = std::chrono::steady_clock::now(); next < list.size(); ++next) {
             if (std::chrono::steady_clock::now() - start > kSlice) return std::nullopt;

@@ -95,10 +95,10 @@ ToolResult listened(Json answer, const Sound& now, const Wanted& wanted)
         }
     }
     answer.set("message", std::move(say)).set("sound", wanted.sound && !silent).set("measured", numbers);
-    if (wanted.earlier) answer.set("against", Json::object().set("file", wanted.against).set("measured", measured(*wanted.earlier, {}))).set("difference", difference(*wanted.earlier, now, matched));
+    if (wanted.earlier) answer.set("against", Json::object().set(wanted.against.starts_with("listen-") ? "listen_id" : "file", wanted.against).set("measured", measured(*wanted.earlier, {}))).set("difference", difference(*wanted.earlier, now, matched));
     out.data = Json::object();
     for (const Json::Member& m : answer.members())
-        if (m.first != "bars") out.data.set(m.first, m.second);
+        if (m.first != "bars" && m.first != "file" && m.first != "sum_file") out.data.set(m.first, m.second);
     return out;
 }
 

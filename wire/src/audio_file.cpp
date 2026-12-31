@@ -156,8 +156,17 @@ std::optional<Levels> measureLevels(const std::string& utf8, const std::atomic<b
 
 std::optional<Sound> readSound(const std::string& utf8)
 {
-    const std::optional<AudioFile> a = readAudioFile(utf8);
-    if (!a) return std::nullopt;
+    return readSoundRange(utf8, 0, INT64_MAX);
+}
+
+std::optional<Sound> readSoundRange(const std::string& utf8, int64_t first, int64_t end)
+{
+    auto a = readAudioFile(utf8);
+    if (!a || a->aiff || a->channels > kMostChannels || first < 0) return std::nullopt;
+    if (end == INT64_MAX) end = a->frames;
+    if (end <= first || end > a->frames) return std::nullopt;
+    a->dataAt += uint64_t(first) * a->channels * ((a->bits + 7) / 8);
+    a->frames = end - first;
     Sound out{ {}, a->sampleRate, a->channels };
     out.samples.reserve((size_t)a->frames * (size_t)a->channels);
     if (!readThrough(utf8, *a, nullptr, [&](double v, size_t) { out.samples.push_back((float)v); })) return std::nullopt;

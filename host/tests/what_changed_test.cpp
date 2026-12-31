@@ -4,6 +4,7 @@
 #include "cunductor/fake_cubase.h"
 #include "cunductor/mixer.h"
 #include "cunductor/own_change.h"
+#include "cunductor/sampler.h"
 #include "cunductor/song_track.h"
 
 #include "check.h"
@@ -54,25 +55,42 @@ void editRows()
     CHECK(deleted && deleted->size() == 1 && deleted->at(0).what == "part deleted" && deleted->at(0).name == "Verse");
 }
 
+// His next move of the same value is a row of its own, and the time tells ours.
 void ownWrites()
 {
-    struct Heard final : OwnListener {
-        std::vector<Own> all;
-        int open = 0;
-        void before(const Own&) override { ++open; }
-        void after(const Own& own) override { --open, all.push_back(own); }
-    } heard;
     FakeCubase cubase;
-    const uint64_t a = cubase.addTrack(C::kAudio, "A"), b = cubase.addTrack(C::kAudio, "B");
-    cubase.links.push_back({ 1, { a, b } });
-    listenToOwn(&heard);
+    const uint64_t a = cubase.addTrack(C::kAudio, "A");
+    cubase.clock = 24 * 60 * 60 - 1;
+    CHECK(!wroteAround(cubase.clock));
     writeMix(cubase.channelOf(a), MixValue::Volume, -6, false);
-    CHECK(heard.open == 0 && heard.all.size() == 1 && heard.all[0].what == Own::What::Mix && heard.all[0].channel == cubase.channelOf(a) && heard.all[0].to);
-    CHECK(heard.all[0].others == std::vector<uint64_t>{ cubase.channelOf(b) });
-    writeMix(cubase.channelOf(a), MixValue::Mute, 1, true);
-    CHECK(heard.all.size() == 2 && readSwitches(cubase.channelOf(a))->mute && !readSwitches(cubase.channelOf(b))->mute);
-    CHECK(leavesRow(cubase.channelOf(a), MixValue::Volume) && !leavesRow(cubase.channelOf(cubase.addTrack(C::kMidi, "M")), MixValue::Volume));
-    listenToOwn(nullptr);
+    CHECK(wroteAround(cubase.clock) && wroteAround(3) && !wroteAround(30) && !wroteAround(cubase.clock - 60));
+}
+
+void samplerWrites()
+{
+    FakeCubase cubase;
+    const uint64_t drums = cubase.addTrack(C::kSampler, "Drums");
+    cubase.clock = 21 * 3600 + 15 * 60 + 3;
+    uint64_t row = 0;
+    CHECK(openEdit(readSong()->id).ok);
+    CHECK(samplerSound(drums) && !wroteAround(cubase.clock));
+    CHECK(loadSampler(drums, "hit.wav").ok);
+    // Cubase can post the plug-in's defaults one second after loading a sound.
+    CHECK(wroteAround(cubase.clock + 1) && !wroteAround(cubase.clock + 6));
+    cubase.clock += 20;
+    CHECK(setSampler(drums, { { SamplerControl::End, 90 } }).ok);
+    CHECK(wroteAround(cubase.clock));
+    cubase.clock += 20;
+    CHECK(setSampler(drums, { { SamplerControl::Attack, 10 } }).ok);
+    CHECK(wroteAround(cubase.clock));
+    cubase.clock += 20;
+    CHECK(samplerValue(drums, SamplerControl::End) && !wroteAround(cubase.clock));
+    CHECK(closeEdit("Sampler", row).ok);
+    editingRound(true);
+    cubase.clock += 30;
+    CHECK(wroteAround(cubase.clock - 15));
+    editingRound(false);
+    CHECK(wroteAround(cubase.clock - 15) && wroteAround(cubase.clock + 5) && !wroteAround(cubase.clock + 6));
 }
 
 } // namespace
@@ -82,4 +100,5 @@ void whatChangedTests()
     mixerRows();
     editRows();
     ownWrites();
+    samplerWrites();
 }

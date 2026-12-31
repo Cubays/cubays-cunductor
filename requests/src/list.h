@@ -26,5 +26,6 @@ Work play(const Request& r);
 Work show(const Request& r);
 Work listen(const Request& r);
 Work hear(const Request& r);
+Work meters(const Request& r);
 
 } // namespace cunductor::requests

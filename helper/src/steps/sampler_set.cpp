@@ -8,7 +8,7 @@ Json samplerSet()
     Json p = Json::object();
     p.set("kind", kindProperty("sampler.set").set("description", "Gives a Sampler Track its sound, and sets its Sampler Control. A Sampler Track plays one sound file at the pitches of its MIDI notes."));
     p.set("track", trackProperty());
-    p.set("file", Json::object().set("type", "string").set("description", "The sound: the whole path of a WAV or AIFF file on this computer. It stays where it is. A new sound puts all values back to how Cubase gives them to a new one."));
+    p.set("file", Json::object().set("type", "string").set("description", "The sound: the whole path of a WAV or AIFF file on this computer. Temporary Cunductor renders are copied into the project's Audio folder first. All other files stay where they are. A new sound puts all values back to how Cubase gives them to a new one."));
     p.set("event", Json::object().set("type", "string").set("description", "Instead of \"file\", a sound that is in the project already: the id of an audio event (a-..., from cunductor_audio). The track gets its file, with \"Sample Start\" and \"Sample End\" around the piece the event plays. For a sound "
           "of the Pool that is on no track, give its \"file\"."));
     p.set("values", Json::object().set("type", "array").set("items", Json::object().set("type", "array").set("items", Json::object().set("type", "string")).set("minItems", 2).set("maxItems", 2))

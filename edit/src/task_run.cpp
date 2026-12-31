@@ -168,7 +168,6 @@ void TaskBook::startApply(Entry& entry)
     };
     for (const size_t i : unit.steps) {
         Step& step = *entry.steps[i];
-        if (step.describe() != entry.receipt.shown.steps[i].what) return refuse(i, Refusal::ChangedAfterShown, {});
         const Check check = step.check();
         if (running_ != &entry) return;
         if (entry.stopAsked) return entry.drop() ? withdraw(entry) : stop(entry, i, Refusal::LeftBehind, say("it was stopped"));

@@ -9,6 +9,7 @@ namespace {
 // ---- mixer: a channel has the first number of its track; 1 is Stereo Out in every project
 
 constexpr uint64_t kOut = 1;
+bool isSecond(uint64_t id) { return id == 2 && F->secondOutput; }
 
 FakeCubase::Track* trackWith(uint64_t channel)
 {
@@ -17,7 +18,7 @@ FakeCubase::Track* trackWith(uint64_t channel)
 }
 FakeCubase::Channel* channel(uint64_t id)
 {
-    if (id != kOut && !trackWith(id)) return nullptr;
+    if (id != kOut && !isSecond(id) && !trackWith(id)) return nullptr;
     return &F->channels[id];
 }
 double get(const FakeCubase::Channel& c, uint32_t which)
@@ -78,18 +79,19 @@ CuDeviceId channelOfTrack(CuTrack t)
 }
 CuTrack trackOfChannel(CuDeviceId id)
 {
-    const auto* t = id == kOut ? nullptr : trackWith(id);
+    const auto* t = id == kOut || isSecond(id) ? nullptr : trackWith(id);
     return t && find(F->listed, t->handle) ? handle(t->handle) : nullptr;
 }
 int outputs(CuDeviceId* out, int cap)
 {
     if (out && cap > 0) *out = kOut;
-    return 1;
+    if (out && cap > 1 && F->secondOutput) out[1] = 2;
+    return F->secondOutput ? 2 : 1;
 }
 int channelName(CuDeviceId id, char* buf, int cap)
 {
     if (!channel(id)) return CU_MIX_GONE;
-    return copy(id == kOut ? "Stereo Out" : trackWith(id)->name, buf, cap);
+    return copy(id == kOut ? "Stereo Out" : isSecond(id) ? "Stereo Out 2" : trackWith(id)->name, buf, cap);
 }
 int info(CuDeviceId id, CuMixChannelInfo* out)
 {
@@ -132,9 +134,9 @@ FakeCubase::MixMove noted(uint64_t id, uint32_t which, double old)
     const double moved = which == CU_MIX_VOLUME && isMoved(FakeCubase::Moves::kVolume, id) ? -3 : 0;     // by a modulator, at this moment
     const double v = get(c, which) + moved;
     old += moved;
-    const auto text = [&](double x) { return number(x, which, c.midi) + (which == CU_MIX_VOLUME ? " dB" : ""); };
+    const auto text = [&](double x) { return number(x, which, c.midi); };
     const bool pan = which == CU_MIX_PAN;       // a parameter of the panner, as in Cubase
-    return { id, id, which, pan ? "Standard Panner" : id == kOut ? "Stereo Out" : trackWith(id)->name, pan ? "Pan" : "Volume", position(c, which, old), position(c, which, v), text(old), text(v), true, pan };
+    return { id, id, pan ? which : 0x401u, pan ? "Standard Panner" : id == kOut ? "Stereo Out" : trackWith(id)->name, pan ? "Pan" : "Volume", position(c, which, old), position(c, which, v), text(old), text(v), true, pan };
 }
 bool isNoted(uint64_t id, uint32_t which) { return !F->channels[id].midi && (which == CU_MIX_VOLUME || which == CU_MIX_PAN); }
 
@@ -212,8 +214,6 @@ int automation(CuDeviceId id, uint32_t which, CuMixAutomation* a)
 int soloState(CuDeviceId id, CuMixSoloState* s)
 {
     if (!channel(id)) return CU_MIX_GONE;
-    ++F->valuesAsked;
-    took(F->valueMs);
     const auto& c = *channel(id);
     s->muteSettable = !anySolo();
     s->ownMute = c.mute;

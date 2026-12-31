@@ -99,7 +99,6 @@ public:
         rows_ = run.rows();
         edit_ = host::asOne(rows_);
         mixer_ = trace_->mixerRows();
-        run.change().own.rows = mixer_;
         told_->now();
         told_->run.reset();
         told_->tracks = trace_->tracks();

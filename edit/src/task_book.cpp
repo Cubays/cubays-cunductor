@@ -35,16 +35,6 @@ Limits bounded(Limits limits)
     return limits;
 }
 
-void count(std::vector<Tally>& tallies, const Description& what)
-{
-    for (Tally& tally : tallies)
-        if (tally.action == what.action && tally.noun == what.noun) {
-            tally.count += what.count;
-            return;
-        }
-    tallies.push_back({ what.action, what.noun, what.count });
-}
-
 }  // namespace
 
 Words undoBringsItBack() { return shorter("only Cubase's own Undo brings it back, and that takes the whole task as the newest change: see Edit > History", say("only Undo in Cubase brings it back (Edit > History)")); }
@@ -130,9 +120,6 @@ Proposed TaskBook::propose(Task task)
         const Refusal why = judgeShape(shown.what, i, detail);
         if (why != Refusal::None) return { why, i, detail, {} };
         things += shown.what.count;
-        shown.destructive = shown.what.replaces || shown.what.action == Action::Delete;
-        if (shown.destructive) r.shown.destructive.push_back(i);
-        count(r.shown.tallies, shown.what);
         entry->limits.push_back(bounded(entry->steps[i]->limits()));
         r.shown.steps.push_back(std::move(shown));
     }
@@ -141,7 +128,7 @@ Proposed TaskBook::propose(Task task)
 
     entry->addUnits();
 
-    const Objection objection = checkAll(*entry, &r.shown);
+    const Objection objection = checkAll(*entry);
     if (objection.refusal != Refusal::None) return { objection.refusal, objection.step, objection.detail, {} };
     if (!makeId(r.id)) return { Refusal::NoRandom, {}, {}, {} };
 
@@ -155,24 +142,13 @@ Proposed TaskBook::propose(Task task)
     return { Refusal::None, {}, {}, entries_.back()->receipt.id };
 }
 
-TaskBook::Objection TaskBook::checkAll(Entry& entry, Summary* shown)
+TaskBook::Objection TaskBook::checkAll(Entry& entry)
 {
-    const Summary& said = shown ? *shown : entry.receipt.shown;
     for (size_t i = 0; i < entry.steps.size(); ++i) {
-        const Description& what = said.steps[i].what;
-        if (!shown && entry.steps[i]->describe() != what) return { Refusal::ChangedAfterShown, i, {} };
         const Check check = entry.steps[i]->check();
         const bool later = check.verdict == Check::Verdict::Later;
-        if (later && what.needs.empty()) return { Refusal::CannotCheck, i, check.detail };
+        if (later && entry.receipt.shown.steps[i].what.needs.empty()) return { Refusal::CannotCheck, i, check.detail };
         if (check.verdict != Check::Verdict::Go && !later) return { reasonOf(check), i, check.detail };
-        // What an earlier step has yet to make or change was not there to be looked at, whatever the step says. Within a
-        // batch that is no risk: it leaves nothing when it does not work.
-        const bool apart = std::any_of(what.needs.begin(), what.needs.end(), [&](size_t n) { return !entry.inOneUnit(i, n); });
-        if (shown && (apart || (later && !check.detail.empty()))) {
-            shown->steps[i].checkedInPart = true;
-            shown->steps[i].unchecked =
-                later && !check.detail.empty() ? check.detail : Words("what depends on the steps before it");
-        }
     }
     return {};
 }
@@ -187,7 +163,7 @@ Refusal TaskBook::apply(const std::string& id)
     if (busy()) return Refusal::Busy;  // a put back is running: the task stays open
 
     const Objection objection = r.project != host_.activeProject() ? Objection{ Refusal::OtherProject, {}, {} }
-                                                                   : checkAll(*entry, nullptr);
+                                                                   : checkAll(*entry);
     // A check may have let other calls in (a second click, the mod being unloaded): what they did stands.
     if (shutDown_) return Refusal::ShutDown;
     if (r.state != State::Open) return Refusal::NotOpen;

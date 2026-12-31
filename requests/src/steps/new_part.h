@@ -3,12 +3,18 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "cunductor/step.h"
 #include "thing.h"
 
 namespace cunductor::requests {
+
+// Links made earlier in this task are not in Cubase yet when a rename is planned.
+struct PlannedLinks {
+    std::vector<std::pair<ThingRef, ThingRef>> copies;
+};
 
 struct NewParts {
     std::vector<ThingRef> parts;                        // all on the same track

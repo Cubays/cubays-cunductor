@@ -22,8 +22,8 @@ std::string historyText(const Json& r)
     // A "changes" that is a list is one round; in the list of rounds it is a number.
     if (r["changes"].isArray())
         return std::string("The changes of this round, in the order in which they were made. \"asked\" is the step as it was sent, \"old\" what was there before. To take one back, send such a step again with the "
-                           "old value in a new task; what a step has made has an \"id\" and goes with a step that deletes it. \"change\" is its number for \"also\" in cunductor_put_back. To do a round again after it was put back, send its \"asked\" steps again as a new "
-                           "task, those with \"left_out\" after you have read them with \"full\". What was made again has a new id: put it where a step names the one in \"id_was\".") +
+                           "old value in a new task; what a step has made has an \"id\" and goes with a step that deletes it. \"change\" is its number for \"also\" in cunductor_put_back. Restore only changes that went back. "
+                           "Read steps marked \"left_out\" with \"full\" before replaying their \"asked\" steps in a new task. If a step recreated an object, replace \"id_was\" with its new id in later steps.") +
                (r["went_too"].isArray() ? kWentToo : "") +
                (any(r["changes"], [](const Json& c) { return c["with_consent"].boolOr(false); }) ? kStays : "") +
                (any(r["changes"], [](const Json& c) { return !c["overwrote"].isNull(); }) ? kOverwrote : "") +
@@ -31,7 +31,7 @@ std::string historyText(const Json& r)
                (r["project_closed"].boolOr(false) ? kClosed : r["ids_are_old"].boolOr(false) ? " Another project was active since, so the ids in these steps are no longer good: find the tracks and parts again by name." : "");
     if (r["rounds"].items().empty()) return "No AI client has changed anything in this project since it was opened, and nothing is known of before that.";
     const bool told = any(r["rounds"], [](const Json& j) { return j["went_too"].isArray(); });
-    return std::string("Newest first. For the changes of one, with old and new values, ask with its \"round\". \"went_with\": put back only because that older round was, so the user may want it again.") + (told ? kWentToo : "") +
+    return std::string("Newest first. For the changes of one, with old and new values, ask with its \"round\". \"went_with\" names the older round that included this one in its undo request. For each round, check its own state and changes before restoring anything.") + (told ? kWentToo : "") +
            (any(r["rounds"], [](const Json& j) { return j["project_closed"].boolOr(false); }) ? kClosed : "");
 }
 

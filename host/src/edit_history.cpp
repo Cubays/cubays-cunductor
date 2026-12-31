@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <map>
 
-#include "cunductor/own_change.h"
 #include "arrange_api.h"
 #include "internal.h"
 
@@ -38,7 +37,6 @@ std::vector<HistoryRow> historyRows(size_t most)
 
 Outcome undoTo(uint64_t row, bool his)
 {
-    const OwnChange change({ .what = Own::What::Undo });
     if (his) {
         if (!A || !row || !CU_SVC_HAS_FN(CuArrangeApi, A, rowsUndoAll)) return {};
         int undone = 0;

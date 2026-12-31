@@ -183,8 +183,8 @@ void shared()
     CHECK(s.all() == kStart && s.w.windowState() == TaskState::PutBack);
 
     const std::string verse = "[{'kind':'part.copy','part':" + s.part(s.verse) + ",'shared':true";
-    CHECK(s.says(verse + ",'track':" + s.track(s.bass) + "}]", "bad_step", "track of the part") && s.says(verse + ",'name':'B'}]", "bad_step", "called as"));
-    CHECK(s.says("[{'kind':'part.copy','part':" + s.part(s.chorus) + ",'bar':1,'shared':true}]", "out_of_range", "[5, 1]"));
+    CHECK(s.says(verse + ",'track':" + s.track(s.bass) + ",'tracks':[" + s.track(s.bass) + "]}]", "bad_step", "not both") &&
+          s.says(verse + ",'tracks':[" + s.track(s.bass) + "," + s.track(s.bass) + "]}]", "bad_step", "twice") && s.says(verse + ",'tracks':[" + s.track(s.vox) + "]}]", "wrong_kind", "Vox"));
 
     Song l;                                     // the verse is gone: the copies are the last places with what he did
     l.run("[{'kind':'part.copy','part':" + l.part(l.verse) + ",'bar':9,'times':2,'shared':true}]");
@@ -195,6 +195,60 @@ void shared()
     l.later();
     l.putBack();
     CHECK(l.on("Keys") == "Chorus 16-32:1 | Verse 32-48:2 | Verse 48-64:2" && l.stepState(0) == "changed_since");
+}
+
+// One line on three tracks: a note is corrected once, and the client hears where else.
+void sharedOnTracks()
+{
+    Song s;
+    const uint64_t high = s.cubase.addTrack(Fake::kInstrument, "High");
+    const std::string copy = "{'kind':'part.copy','part':" + s.part(s.verse) + ",'shared':true,'tracks':[" + s.track(s.bass) + "," + s.track(high) + "],'as':'$c'}";
+    s.goes("[" + copy + "]", "Verse 0-16:2 | Chorus 16-32:1 / Verse 0-16:2 / Take 8-24");
+    s.goes("[{'kind':'part.copy','part':" + s.part(s.verse) + ",'bar':9}," + copy + ",{'kind':'part.rename','part':" + s.part(s.verse) + ",'name':'Line'}]",
+           "Line 0-16:2 | Chorus 16-32:1 | Verse 32-48:2 / Line 0-16:2 / Take 8-24");
+    s.run("[" + copy + ",{'kind':'part.rename','part':" + s.part(s.verse) + ",'name':'Line'},{'kind':'part.mute','part':'$c-2','mute':true}]");
+    CHECK(s.w.windowState() == TaskState::Done && s.cubase.rows.size() == 1 && s.w.shown.steps.size() == 4 && s.w.shown.steps[1].title == "Copy part Verse from Keys to High");
+    const uint64_t low = host::partsOf(s.bass).at(0), top = host::partsOf(high).at(0);
+    CHECK(s.step(0)["id"].str() == host::partId(low) && s.step(1)["id"].str() == host::partId(top) && s.cubase.part(top)->muted && !s.cubase.part(low)->muted);
+    CHECK(s.cubase.part(low)->name == "Line" && s.cubase.part(top)->name == "Line" && s.cubase.part(s.verse)->name == "Line");
+    s.w.finish();
+
+    s.run("[{'kind':'part.rename','part':" + s.part(low) + ",'name':'Bridge'}]");
+    CHECK(s.step(0)["shared_with"].items().size() == 2 && s.w.shown.steps[0].warning.find("in 3 places") != std::string::npos);
+    CHECK(s.cubase.part(s.verse)->name == "Bridge" && s.cubase.part(top)->name == "Bridge");
+    s.putBack();
+    CHECK(s.cubase.part(s.verse)->name == "Line" && s.cubase.part(top)->name == "Line");
+    s.w.finish();
+
+    s.run("[{'kind':'notes.change','part':" + s.part(low) + ",'lowest':62,'transpose':2}]");
+    const auto pitch = [](uint64_t part) { return host::notesOf(part).back().pitch; };
+    CHECK(pitch(s.verse) == 64 && pitch(low) == 64 && pitch(top) == 64);
+    CHECK(s.w.shown.steps[0].warning.find("in 3 places") != std::string::npos);
+    CHECK(s.step(0)["shared_with"].dump() == "[{\"track\":\"" + host::trackId(s.keys) + "\",\"name\":\"Keys\",\"parts\":[\"" + host::partId(s.verse) + "\"]},{\"track\":\"" + host::trackId(high) + "\",\"name\":\"High\",\"parts\":[\"" + host::partId(top) + "\"]}]");
+    if (!marksOnly && s.step(0)["shared_with"].isNull()) printf("  %s\n", s.result().dump().c_str());
+    s.putBack();
+    CHECK(pitch(s.verse) == 62 && pitch(top) == 62);
+    s.w.finish();
+
+    s.run("[{'kind':'notes.change','part':" + s.part(s.chorus) + ",'transpose':2}]");        // one that is not shared
+    CHECK(!s.step(0).has("shared_with") && !s.step(0).has("warning"));
+    s.w.finish();
+
+    Song e;                                     // without a note nobody can say which ones they are
+    const uint64_t empty = e.cubase.addPart(e.bass, 0, 16, "Empty");
+    e.run("[{'kind':'part.copy','part':" + e.part(empty) + ",'shared':true,'track':" + e.track(e.keys) + ",'bar':9}]");
+    e.w.finish();
+    e.run("[{'kind':'notes.write','part':" + e.part(empty) + ",'notes':[[60,1,1,1,90]]}]");
+    CHECK(!e.step(0).has("shared_with") && e.step(0)["warning"].str().find("in 2 places") != std::string::npos);
+
+    Song t;                                     // bars against seconds
+    t.cubase.track(t.bass)->linear = true;
+    for (const char* shared : { "true", "false" }) {
+        t.run("[{'kind':'part.copy','part':" + t.part(t.verse) + ",'track':" + t.track(t.bass) + ",'bar':1,'shared':" + shared + "}]");
+        CHECK(t.all() == kStart && t.cubase.rows.empty() && t.step(0)["why"].str().find("Make an empty part there with part.create") != std::string::npos);
+        if (!marksOnly && t.step(0)["why"].str().find("part.create") == std::string::npos) printf("  %s\n", t.result().dump().c_str());
+        t.w.finish();
+    }
 }
 
 void audio()
@@ -284,6 +338,7 @@ void barsAnswer()
     const Change& shown = s.w.shown.steps[0];
     CHECK(shown.title == "Insert 4 bars at bar 3" && shown.rows[0].newValue->text == "bars 3 to 6" && shown.effect == Effect::Create && s.w.totals() == "4 new bars");
     CHECK(s.step(0)["tracks_changed"].intOr(0) == 1 && s.step(0)["locked_and_left_alone"].dump() == "[\"Keys\"]" && s.step(0)["last_bar"].intOr(0) == 100 && s.step(0)["read_again"].str().starts_with("Bars from 3 on"));
+    CHECK(s.step(0)["changed_on"].dump() == "[\"Vox\"]" && s.step(0)["moved"].str() == "what was in bar 3 and behind it starts 4 bars later");
     s.his();
     s.later();
     s.putBack();
@@ -412,6 +467,7 @@ void piecesStepTests()
     partsAnswer();
     partsRefused();
     shared();
+    sharedOnTracks();
     audio();
     otherProject();
     bars();

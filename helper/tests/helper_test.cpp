@@ -10,6 +10,7 @@
 #include "by_hand.h"
 #include "tools/task_texts.h"
 #include "tools/listen_answer.h"
+#include "tools/spectrum.h"
 #include "arguments.h"
 #include "measured.h"
 #include "sound_block.h"
@@ -30,7 +31,11 @@ static int checks = 0, failures = 0;
 
 static Json json(const std::string& text) { return Json::parse(text).value_or(Json()); }
 static Json schema() { return Json::object().set("type", "object").set("properties", Json::object().set("x", Json::object())); }
-static ToolResult echo(const Json& a, const Caller&) { return { Json::object().set("message", "ok").set("x", a["x"]), false }; }
+static ToolResult echo(const Json& a, const Caller&)
+{
+    if (a["x"].intOr(0) == 5) checkAudioPaths = true;
+    return { Json::object().set("message", "ok").set("x", a["x"]), false };
+}
 static const std::vector<Tool> kTools = { { "echo", "Echo", "d", Tool::Effect::Reads, schema, echo } };
 
 static Json send(Protocol& p, const char* text)
@@ -53,7 +58,9 @@ static void legacy()
         CHECK(r["result"]["protocolVersion"].str() == v && r["id"].dump() == "0" && r["result"]["capabilities"].has("tools"));
         CHECK(!r["result"].has("resultType"));
         CHECK(r["result"]["instructions"].str().ends_with(kByHand));
-        CHECK(r["result"]["instructions"].str().find("that holds until they take it back") != std::string::npos);
+        const std::string instructions = r["result"]["instructions"].str();
+        CHECK(instructions.find("cunductor_changes") != std::string::npos);
+        CHECK(instructions.find("Timing alone cannot identify") != std::string::npos);
     }
     CHECK(send(p, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2027-01-01\"}}")["result"]["protocolVersion"].str() == "2025-11-25");
     CHECK(send(p, "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}").isNull());
@@ -62,6 +69,10 @@ static void legacy()
     CHECK(list["tools"].items().size() == 1 && list["tools"].items()[0]["name"].str() == "echo" && !list.has("ttlMs"));
     Json r = send(p, "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\",\"arguments\":{\"x\":5}}}")["result"];
     CHECK(r["structuredContent"]["x"].intOr(0) == 5 && !r["isError"].boolOr(true));
+    const auto& hint = r["structuredContent"]["audio_path_check"].str();
+    CHECK(hint.starts_with("Read-only") && hint.find("7 days") != std::string::npos && hint.find("audio.keep") != std::string::npos);
+    const Json next = send(p, R"({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"echo","arguments":{"x":6}}})")["result"];
+    CHECK(!next["structuredContent"].has("audio_path_check"));
     CHECK(r["content"].items()[0]["text"].str() == r["structuredContent"].dump());
     CHECK(send(p, "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\",\"arguments\":{\"y\":5}}}")["result"]["isError"].boolOr(false));
     CHECK(send(p, "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"nope\"}}")["error"]["code"].intOr(0) == -32602);
@@ -181,7 +192,9 @@ static void texts()
     CHECK(projectText(json("{\"listed_tracks\":2,\"matching\":0,\"tracks\":[1,2]}")).find("has all 2 tracks instead") != std::string::npos);
     CHECK(projectText(json("{\"listed_tracks\":300,\"matching\":0,\"next_row\":201,\"tracks\":[1,2]}")).ends_with("\"first_row\": 201, without \"find\"."));
     CHECK(projectText(json("{\"listed_tracks\":9,\"out_of_sight\":3,\"matching\":9,\"tracks\":[1]}")).find("3 of them the user does not see now") != std::string::npos);
-    CHECK(projectText(json("{\"listed_tracks\":9,\"matching\":9,\"tracks\":[1],\"muted_with\":[{\"name\":\"Stereo Out\",\"tracks\":7}]}")).find("\"Stereo Out\" is muted, and with it Cubase has muted 7 of these tracks") != std::string::npos);
+    const std::string muted = projectText(json(R"({"listed_tracks":9,"matching":9,"tracks":[1],"muted_with":[{"name":"Stereo Out","tracks":7}]})"));
+    CHECK(muted.find("\"Stereo Out\" shows mute along with 7 of the listed tracks routed to it") != std::string::npos);
+    CHECK(muted.find("Cubase has muted") == std::string::npos && muted.find("cannot distinguish a separate track mute") != std::string::npos);
     Json r = json("{\"total\":3000,\"matching\":70,\"left_out\":2000,\"next\":51,\"automation\":{\"read\":true,\"write\":null},\"parameters\":[1]}");
     std::string s = pluginText(r, false);
     CHECK(s.find("\"first\": 51") != std::string::npos && s.find("2000 hidden") != std::string::npos && s.find("the curve wins") != std::string::npos);
@@ -245,7 +258,7 @@ static void taskTools()
     CHECK(wrong(copy + "{\"tracks\":\"t-2\"}}]").find("There is no argument of that name. The arguments are: track, value, send, plugin, parameter.") != std::string::npos);
     CHECK(wrong("[{\"kind\":\"automation.change\",\"track\":\"t-1\",\"value\":\"send\",\"send\":2,\"by\":-3,\"from\":[9,1]},{\"kind\":\"automation.change\",\"plugin\":\"p-1\",\"parameter\":4,\"by\":0.1}]").empty());
     CHECK(wrong("[{\"kind\":\"automation.change\",\"track\":\"t-1\",\"value\":\"mute\",\"by\":1}]").find("must be one of") != std::string::npos && !wrong("[{\"kind\":\"automation.change\",\"track\":\"t-1\",\"value\":\"pan\"}]").empty());
-    CHECK(wrong("[{\"kind\":\"volume\"}]").find("\"kind\" must be one of: \"track.create\", \"part.create\", \"notes.write\", \"notes.change\", \"notes.delete\", \"part.copy\", \"part.move\", \"part.rename\", \"part.mute\", \"part.delete\", \"part.split\", \"part.glue\", \"track.rename\", \"track.colour\", \"track.move\", \"track.delete\", \"version.create\", \"version.switch\", \"version.rename\", \"instrument.set\", \"sound.set\", \"sampler.set\", \"insert.add\", \"insert.replace\", \"insert.remove\", \"insert.switch\", \"insert.bypass\", \"insert.move\", \"send.set\", \"output.set\", \"eq.set\", \"pre.set\", \"strip.set\", \"side_chain.set\", \"modulator.add\", \"modulator.set\", \"modulator.remove\", \"modulation.set\", \"modulation.remove\", \"quick_control.point\", \"quick_control.clear\", \"quick_control.set\", \"channel.copy\", \"midi_out.set\", \"mix.set\", \"parameter.set\", \"tempo.set\", \"tempo.write\", \"signature.set\", \"chords.write\", \"marker.create\", \"marker.change\", \"marker.delete\", \"arranger.create\", \"arranger.change\", \"arranger.delete\", \"audio.import\", \"audio.cut\", \"audio.move\", \"audio.copy\", \"audio.change\", \"audio.stretch\", \"audio_clip.set\", \"audio_curve.write\", \"audio_fade.shape\", \"audio.process\", \"audio.unprocess\", \"audio.crossfade\", \"audio.delete\", \"audio.glue\", \"audio.render\", \"audio.export\", \"controllers.write\", \"expression.write\", \"articulation.set\", \"expression_map.set\", \"automation.write\", \"automation.copy\", \"automation.change\", \"bars.insert\", \"bars.remove\", \"bars.copy\", \"command.run\".") != std::string::npos);
+    CHECK(wrong("[{\"kind\":\"volume\"}]").find("\"kind\" must be one of: \"track.create\", \"part.create\", \"notes.write\", \"notes.change\", \"notes.delete\", \"part.copy\", \"part.move\", \"part.rename\", \"part.mute\", \"part.delete\", \"part.split\", \"part.glue\", \"track.rename\", \"track.colour\", \"track.move\", \"track.delete\", \"version.create\", \"version.switch\", \"version.rename\", \"instrument.set\", \"sound.set\", \"sampler.set\", \"insert.add\", \"insert.replace\", \"insert.remove\", \"insert.switch\", \"insert.bypass\", \"insert.move\", \"send.set\", \"output.set\", \"eq.set\", \"pre.set\", \"strip.set\", \"side_chain.set\", \"modulator.add\", \"modulator.set\", \"modulator.remove\", \"modulation.set\", \"modulation.remove\", \"quick_control.point\", \"quick_control.clear\", \"quick_control.set\", \"channel.copy\", \"midi_out.set\", \"mix.set\", \"parameter.set\", \"tempo.set\", \"tempo.write\", \"signature.set\", \"chords.write\", \"marker.create\", \"marker.change\", \"marker.delete\", \"arranger.create\", \"arranger.change\", \"arranger.delete\", \"audio.import\", \"audio.cut\", \"audio.move\", \"audio.copy\", \"audio.change\", \"audio.stretch\", \"audio_clip.set\", \"audio_curve.write\", \"audio_fade.shape\", \"audio.process\", \"audio.unprocess\", \"audio.crossfade\", \"audio.delete\", \"audio.glue\", \"audio.render\", \"audio.keep\", \"audio.export\", \"controllers.write\", \"expression.write\", \"articulation.set\", \"expression_map.set\", \"automation.write\", \"automation.copy\", \"automation.change\", \"bars.insert\", \"bars.remove\", \"bars.copy\", \"command.run\".") != std::string::npos);
     CHECK(wrong("[{\"kind\":\"instrument.set\",\"track\":\"$a\",\"instrument\":\"Vital\",\"sound\":\"s-1\"},{\"kind\":\"sound.set\",\"track\":\"$a\",\"sound\":\"s-1\"},{\"kind\":\"insert.add\",\"track\":\"$a\",\"effect\":\"E\",\"slot\":2},"
                 "{\"kind\":\"insert.replace\",\"plugin\":\"p-1\",\"effect\":\"E\"},{\"kind\":\"insert.remove\",\"plugin\":\"p-1\"},{\"kind\":\"insert.switch\",\"plugin\":\"p-1\",\"on\":false},{\"kind\":\"insert.bypass\",\"plugin\":\"p-1\",\"bypass\":true},"
                 "{\"kind\":\"send.set\",\"track\":\"$a\",\"to\":\"FX\",\"level\":\"-6 dB\",\"on\":true,\"pre\":false,\"send\":1},{\"kind\":\"output.set\",\"track\":\"$a\",\"to\":\"none\"},{\"kind\":\"insert.move\",\"plugin\":\"p-1\",\"slot\":1},"
@@ -333,7 +346,7 @@ static void taskTools()
         CHECK(said.find("press \"OK so\" in") != std::string::npos && said.find("Allow this round") == std::string::npos);
     CHECK(taskText(json("{\"state\":\"not_taken\",\"reason\":\"forgotten\"}")).starts_with("That task is over"));
     // What no step of Cunductor does carries the rule for doing it by hand; what a step does, does not.
-    for (const char* reason : { "unknown_kind", "other_panner", "automation_write", "solo_active" })
+    for (const char* reason : { "unknown_kind", "other_panner", "automation_write" })
         CHECK(taskText(Json::object().set("state", "not_taken").set("reason", reason)).ends_with(kByHand));
     CHECK(refused.find(kByHand) == std::string::npos && taskText(json("{\"state\":\"not_taken\",\"reason\":\"automation_holds\"}")).find(kByHand) == std::string::npos);
     CHECK(taskText(json("{\"state\":\"not_taken\",\"reason\":\"automation_holds\"}")).find("automation.change") != std::string::npos);
@@ -360,6 +373,9 @@ static void rounds()
     CHECK(back("{\"state\":\"put_back\",\"with\":[]}") == "The round is back: nothing of it is in the project any more.");
     const std::string asks = back("{\"state\":\"partly_put_back\",\"held_back\":[{\"with_consent\":true}],\"with\":[\"r3\"]}"), cannot = back("{\"state\":\"not_put_back\",\"held_back\":[{\"with_consent\":false}]}");
     CHECK(asks.starts_with("Only part") && asks.find("\"also\"") != std::string::npos && asks.find("The others cannot") == std::string::npos && asks.find("\"with\" were newer") != std::string::npos);
+    const std::string mixed = back(R"({"state":"put_back","round":"r3","with":["r4"],"held_back":[{"round":"r4","state":"kept"}]})");
+    CHECK(mixed.find("went back too") == std::string::npos && mixed.find("requested round") != std::string::npos && mixed.find("only the changes that went back") != std::string::npos);
+    CHECK(historyText(json(R"({"rounds":[{"round":"r4","went_with":"r3","state":"partly_put_back"}]})")).find("check its own state") != std::string::npos);
     CHECK(cannot.starts_with("Nothing of the round") && cannot.find("\"also\"") == std::string::npos && cannot.find("cannot be put back now") != std::string::npos);
     CHECK(back("{\"state\":\"put_back\",\"overwrote\":[{}]}").find("what they had") != std::string::npos);
     CHECK(back("{\"state\":\"not_taken\",\"reason\":\"not_on_top\"}").find("\"everything\"") != std::string::npos && back("{\"state\":\"not_taken\",\"reason\":\"not_now\"}").find("too long") != std::string::npos);
@@ -421,12 +437,81 @@ static double peakOf(const std::vector<int16_t>& s)
     return most / 32767.0;
 }
 
+static void spectrumTests()
+{
+    const auto temp = std::filesystem::temp_directory_path();
+    const auto base = temp / ("cunductor-spectrum-" + std::to_string(GetCurrentProcessId()));
+    const std::string a = base.string() + "a.wav", b = base.string() + "b.wav";
+    const Sound low = tone(100, 0.5, 1), high = tone(3000, 0.25, 1);
+    Sound one = low, two = high;
+    one.samples.insert(one.samples.end(), high.samples.begin(), high.samples.end());
+    two.samples.resize(one.samples.size()); // second half silent
+    CHECK(writeSound(a, one) && writeSound(b, two));
+    Json preview = json(R"({"did":"rendered","listen_id":"listen-x","bars":[[5,0,2],[6,1,3],[7,2]]})");
+    preview.set("files", Json::array().push(Json::object().set("file", a).set("track", "t-1"))
+                                      .push(Json::object().set("file", b).set("track", "t-2")));
+    const Json spec = json(R"({"listen_id":"listen-x","bands_hz":[[30,200],[2000,4000]]})");
+    const auto query = [&](Json s) { return spectrumPage(Json::object().set("spectrum", s), preview, nullptr); };
+    CHECK(argumentError(spectrumSchema(), spec).empty());
+    CHECK(!argumentError(spectrumSchema(), json(R"({"listen_id":"listen-x","bands_hz":[[20]]})")).empty());
+    const ToolResult page = query(spec);
+    CHECK(!page.isError && page.data["windows"].dump() == "[[0,1000,5,1],[1000,2000,6,1]]");
+    CHECK(page.data.dump().find(".wav") == std::string::npos);
+    CHECK(page.data["tracks"].items().size() == 2);
+    if (page.data["tracks"].items().size() == 2) {
+        const auto& rows = page.data["tracks"].items()[0]["levels_dbfs"].items();
+        CHECK(rows.size() == 2 && rows[0].items().size() == 2 && rows[1].items().size() == 2);
+        if (rows.size() == 2 && rows[0].items().size() == 2 && rows[1].items().size() == 2) {
+            CHECK(std::abs(rows[0].items()[0].numberOr(0) + 9) < 0.2 && rows[0].items()[1].numberOr(-100) < -50);
+            CHECK(std::abs(rows[1].items()[1].numberOr(0) + 15) < 0.2 && rows[1].items()[0].numberOr(-100) < -50);
+        }
+        const auto& other = page.data["tracks"].items()[1]["levels_dbfs"].items();
+        CHECK(other.size() == 2 && other[1].dump() == "[null,null]");
+    }
+    const ToolResult beat = query(Json(spec).set("unit", "beat").set("offset", 1).set("limit", 2));
+    CHECK(beat.data["total_rows"].intOr(0) == 5 && beat.data["next_offset"].intOr(0) == 3);
+    CHECK(beat.data["windows"].dump() == "[[500,1000,5,2],[1000,1333,6,1]]");
+    const ToolResult ms = query(Json(spec).set("step_ms", 300).set("offset", 6));
+    CHECK(ms.data["windows"].dump() == "[[1800,2000]]" && !ms.data.has("next_offset"));
+    const ToolResult capped = query(json(R"({"listen_id":"listen-x","step_ms":50,"limit":64})"));
+    CHECK(capped.data["windows"].items().size() == 12 && capped.data["next_offset"].intOr(0) == 12);
+    const Json subset = Json::object().set("spectrum", spec).set("tracks", Json::array().push("t-2"));
+    const ToolResult only = spectrumPage(subset, preview, nullptr);
+    CHECK(only.data["tracks"].items().size() == 1 && only.data["tracks"].items()[0]["track"].str() == "t-2");
+    CHECK(spectrumPage(Json(subset).set("tracks", Json::array().push("no")), preview, nullptr).isError);
+    CHECK(query(Json(spec).set("offset", -1)).isError && query(Json(spec).set("limit", 0)).isError);
+    CHECK(query(Json(spec).set("step_ms", 49)).isError && query(Json(spec).set("step_ms", 50).set("unit", "bar")).isError);
+    CHECK(query(Json(spec).set("bands_hz", json("[[300,20]]"))).isError);
+    CHECK(query(Json(spec).set("bands_hz", json("[[20,30000]]"))).isError);
+    CHECK(query(Json(spec).set("listen_id", "listen-gone")).isError);
+    CHECK(readSpectrum(Json(subset).set("from_bar", 2), {}).isError);
+    CHECK(readSpectrum(json(R"({"spectrum":{"listen_id":"C:/bad.wav"}})"), {}).isError);
+    Sound hit{ std::vector<float>(4410), 44100, 1 };
+    hit.samples.front() = hit.samples.back() = 1;
+    const auto db = measure::bandLevels(viewOf(hit), {{ 0, 23000 }});
+    CHECK(db.size() == 1 && std::abs(db[0] - 10 * std::log10(2.0 / 4410)) < 0.01);
+    std::filesystem::remove(a);
+    std::filesystem::remove(b);
+    const auto missing = query(spec);
+    CHECK(missing.isError && missing.data.dump().find(".wav") == std::string::npos);
+}
+
 static void listening()
 {
     const Json file = json("{\"did\":\"rendered\",\"file\":\"D:/a.wav\",\"bars\":[[9,0,4],[10,2,3],[11,3.5]],\"mode\":\"read_only\"}");
     const Sound now = tone(440, 0.5, 2);
     {
         const ToolResult r = listened(file, now, {});       // a client that cannot hear: numbers, and a plain word about it
+        CHECK(!r.data.has("file") && !r.data.has("sum_file"));
+        Json preview = file;
+        preview.set("listen_id", "listen-123-5");
+        for (bool audio : { false, true }) {
+            const ToolResult take = listened(preview, now, { audio, "", {} });
+            CHECK(take.data["message"].str().find("audio.keep") == std::string::npos);
+            CHECK(take.data["listen_id"].str() == "listen-123-5" && !take.data.has("file") && !take.data.has("sum_file"));
+        }
+        const ToolResult byId = listened(file, now, { false, "listen-123-4", tone(440, 0.25, 2) });
+        CHECK(byId.data["against"]["listen_id"].str() == "listen-123-4" && !byId.data["against"].has("file"));
         CHECK(r.more.items().empty() && r.data["message"].str() == "You have not heard anything: these are measurements." && !r.data["sound"].boolOr(true));
         const Json& m = r.data["measured"];
         CHECK(m["peak_db"].numberOr(0) == -6 && m["rms_db"].numberOr(0) == -9 && std::fabs(m["loudness_lufs"].numberOr(0) + 6.7) < 0.3);
@@ -558,6 +643,7 @@ int main()
     taskTools();
     rounds();
     listening();
+    spectrumTests();
     octaves(checks, failures);
     stream();
     failures += examples();

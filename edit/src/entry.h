@@ -144,14 +144,6 @@ struct TaskBook::Entry {
             if (receipt.shown.steps[i].what.keeps) fence = units.size();
         }
     }
-    bool inOneUnit(size_t a, size_t b) const
-    {
-        for (const Unit& u : units) {
-            const auto has = [&](size_t i) { return std::find(u.steps.begin(), u.steps.end(), i) != u.steps.end(); };
-            if (has(a)) return has(b);
-        }
-        return false;
-    }
 };
 
 }  // namespace cunductor::edit

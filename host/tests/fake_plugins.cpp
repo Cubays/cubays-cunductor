@@ -68,18 +68,6 @@ const FakeCubase::Installed* kindOf(const FakeCubase::Device& d)
     return i == F->installed.end() ? nullptr : &*i;
 }
 
-int statePrint(CuDeviceId id, size_t, CuPluginPrint* out)
-{
-    auto* d = device(id);
-    if (!d) return CU_PSTATE_NO_DEVICE;
-    if (d->silent) return CU_PSTATE_FAILED;
-    ++F->valuesAsked;
-    ++d->prints;
-    out->readMs = d->readMs;
-    snprintf(out->presetNameUtf8, sizeof out->presetNameUtf8, "%s", d->preset.c_str());
-    return CU_PSTATE_OK;
-}
-
 int readState(CuDeviceId id, size_t, CuPluginStateSinkFn sink, void* user, CuPluginStateMeta*)
 {
     const auto* d = device(id);
@@ -138,7 +126,6 @@ void fakePlugins(CuPluginsApi& p)
     };
     p.readState = readState;
     p.writeState = writeState;
-    p.statePrint = statePrint;
     p.list = [](uint32_t, CuPluginListEntry*, size_t) -> size_t { return 0; };
     p.deviceIdOfInsert = [](CuInsert i) { return (CuDeviceId)(uintptr_t)i; };
     p.instrumentOfTrack = instrumentOfTrack;

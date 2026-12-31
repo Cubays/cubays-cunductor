@@ -10,7 +10,8 @@ struct HeadLayout {
     CuRect icon{};
     const char* iconName = "";
     TextBox heading;
-    Wrapped line;                       // under it
+    std::string said;                   // under it, all of it
+    Wrapped line;
     CuRect lineRect{};
     Button modes[2];                    // one control of two halves
     std::optional<Button> action;
@@ -19,6 +20,6 @@ struct HeadLayout {
 
 HeadLayout makeHead(const PanelView& v, float w, const MeasureFont& measure);
 Hit hitAt(const HeadLayout& l, CuPoint p);
-Tip tipAt(const HeadLayout& l, const Permission& of, CuPoint p);
+Tip tipAt(const HeadLayout& l, CuPoint p);
 
 }  // namespace cunductor::panel

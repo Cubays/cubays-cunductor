@@ -20,6 +20,10 @@ namespace {
 const CuHistoryApi* R = nullptr;
 std::string g_missing = "Cunductor has not started";
 
+std::string inDb(std::string text)          // of a fader: Cubase leaves the unit out here
+{
+    return text.empty() || text.ends_with("dB") ? text : text + " dB";
+}
 int number(History which) { return which == History::Mixer ? CU_HIST_MIXER : CU_HIST_EDIT; }
 uint64_t handleOf(CuTrack t) { return (uint64_t)(uintptr_t)t; }
 
@@ -38,17 +42,19 @@ std::optional<std::vector<Item>> readAll(Read read, size_t most = SIZE_MAX)
     return all;
 }
 
-const char* objectName(int object, bool several)
+constexpr uint32_t kFader = 0x401;       // Cubase's own tag for the volume, the same on every channel
+
+const char* objectName(int object)
 {
     switch (object) {
-    case CU_HIST_OBJ_TRACK: return several ? "tracks" : "track";
-    case CU_HIST_OBJ_PART: return several ? "parts" : "part";
-    case CU_HIST_OBJ_EVENT: return several ? "audio events" : "audio event";
-    case CU_HIST_OBJ_NOTE: return several ? "notes" : "note";
-    case CU_HIST_OBJ_CONTROLLER: return several ? "controllers" : "controller";
-    case CU_HIST_OBJ_POINT: return several ? "automation points" : "automation point";
-    case CU_HIST_OBJ_LANE: return several ? "lanes" : "lane";
-    default: return several ? "things" : "something";
+    case CU_HIST_OBJ_TRACK: return "track";
+    case CU_HIST_OBJ_PART: return "part";
+    case CU_HIST_OBJ_EVENT: return "audio event";
+    case CU_HIST_OBJ_NOTE: return "note";
+    case CU_HIST_OBJ_CONTROLLER: return "controller";
+    case CU_HIST_OBJ_POINT: return "automation point";
+    case CU_HIST_OBJ_LANE: return "lane";
+    default: return "thing";
     }
 }
 const char* kindName(int kind)
@@ -129,6 +135,7 @@ std::optional<std::vector<MixChange>> mixChanges(uint64_t row)
         m.value = c.kind == CU_HIST_MIX_VALUE;
         m.parameter = (c.flags & CU_HIST_MIX_PARAMETER) != 0;
         m.gone = (c.flags & CU_HIST_MIX_DEVICE_GONE) != 0;
+        m.fader = m.value && !m.parameter && c.tag == kFader;
         m.device = plugins::known(c.deviceId);
         m.channel = c.channelId;
         m.track = handleOf(c.track);
@@ -140,6 +147,7 @@ std::optional<std::vector<MixChange>> mixChanges(uint64_t row)
         m.name = c.valueUtf8;
         m.oldText = c.oldTextUtf8;
         m.nowText = c.newTextUtf8;
+        if (m.fader) m.oldText = inDb(std::move(m.oldText)), m.nowText = inDb(std::move(m.nowText));
         out.push_back(std::move(m));
     }
     return out;
@@ -152,8 +160,14 @@ std::optional<std::vector<EditItem>> editItems(uint64_t row)
     if (!all) return std::nullopt;
     std::vector<EditItem> out;
     for (const CuHistEditItem& i : *all)
-        out.push_back({ std::string(objectName(i.object, i.count > 1)) + ' ' + kindName(i.kind), i.count, handleOf(i.track), i.nameUtf8, i.oldNameUtf8, i.partUtf8, i.trackUtf8, i.fromTrackUtf8 });
+        out.push_back({ std::string(objectName(i.object)) + ' ' + kindName(i.kind), i.count, handleOf(i.track), i.nameUtf8, i.oldNameUtf8, i.partUtf8, i.trackUtf8, i.fromTrackUtf8 });
     return out;
+}
+
+Titled titled(const std::string& title)
+{
+    const auto is = [&](const char* english) { return title == english || title == cubasesWord(english); };
+    return is("Mute Events") ? Titled::Muted : is("Unmute Events") ? Titled::Unmuted : is("Set Volume") ? Titled::Volume : Titled::Other;
 }
 
 } // namespace cunductor::host

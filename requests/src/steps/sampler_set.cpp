@@ -5,6 +5,8 @@
 
 #include "cunductor/audio_file.h"
 #include "cunductor/clean_text.h"
+#include "cunductor/mixdown.h"
+#include "cunductor/render_folder.h"
 #include "cunductor/song_track.h"
 #include "cunductor/texts.h"
 #include "curve_read.h"
@@ -20,6 +22,7 @@ namespace {
 using C = host::SamplerControl;
 
 struct SampleMeant {
+    bool render = false;
     std::string file;
     std::optional<AudioFile> is;
     double from = 0, to = 100;      // the piece that is played, percent of the file
@@ -49,6 +52,8 @@ SampleMeant sampleMeant(const Json& args, TaskDraft& draft)
         m.file = args["file"].str();
         if (!pathOf(m.file).is_absolute()) return none("bad_file", "\"file\" is the whole path of a WAV or AIFF file on this computer.");
     }
+    m.render = host::isRender(m.file);
+    if (m.render && !host::projectHasFolder()) return none("bad_file", "Cunductor deletes cached renders after a week. Save the project first or render to a permanent file.");
     if (!(m.is = readAudioFile(m.file))) return none("bad_file", "There is no WAV or AIFF file that can be read at \"" + panel::cleanText(m.file, 300) + "\". A Sampler Track takes no other files.");
     return m;
 }
@@ -89,7 +94,9 @@ MadeStep samplerSet(const Json& args, TaskDraft& draft)
         if (draft.claimed(soundClaim)) return noStep("twice", "An earlier step of this task gives this track a sound already.");
         if (draft.claimed(valuesClaim)) return noStep("wrong_order", "A new sound puts all values back, also those an earlier step of this task sets: put the sound first, or both into one step.");
     }
-    const bool sameFile = loads && !now->missing && sameOnDisk(sound.file, now->file);
+    // Repeating a render request must not reload the sound and reset its controls.
+    const bool sameFile = loads && !now->missing && !now->file.empty() &&
+        sameOnDisk(sound.render ? host::projectCopy(sound.file, false) : sound.file, now->file);
     const bool writes = loads && !sameFile;
     const bool fresh = writes || draft.claimed(soundClaim);     // the values it will have then are not there yet
     if (!loads && !fresh && now->file.empty()) return noStep("no_sound", "This Sampler Track has no sound yet, and a new one puts all values back: give it one with \"file\" or \"event\" in the same step.");
@@ -170,7 +177,13 @@ MadeStep samplerSet(const Json& args, TaskDraft& draft)
         if (!now->file.empty()) d.old.text = nameOfFile(now->file);
         d.wanted.text = name;
         d.needs = needs;
-        MadeStep s{ sampleStep({ track, sound.file, name, *sound.is, now->file }, std::move(d), draft.edit()) };
+        const auto copied = sound.render ? std::make_shared<std::string>() : nullptr;
+        MadeStep s{ sampleStep({ track, sound.file, name, *sound.is, copied, now->file }, std::move(d), draft.edit()) };
+        if (copied) s.found = [copied] {
+            Json j = Json::object();
+            if (!copied->empty()) j.set("copied", "The file is copied into the project's Audio folder. The track plays this copy.").set("file", *copied);
+            return j;
+        };
         if (sound.more) s.notes = Json::object().set("not_taken_over", "The audio event's own volume, fades, pitch and stretch: the Sampler Track plays the piece of the file as it is.");
         made.push_back(std::move(s));
         needs = { *(track->sampleStep = draft.step) };

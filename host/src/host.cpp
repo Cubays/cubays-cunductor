@@ -2,6 +2,8 @@
 
 #include <windows.h>
 #include <cubays/service_mixer_history.h>
+#include <cubays/service_tab_light.h>
+#include "cunductor/tab_light.h"
 
 #include <exception>
 
@@ -12,6 +14,7 @@
 #include "cunductor/command.h"
 #include "cunductor/expression.h"
 #include "cunductor/marks.h"
+#include "cunductor/meters.h"
 #include "cunductor/mixdown.h"
 #include "cunductor/mixer.h"
 #include "cunductor/pattern.h"
@@ -89,6 +92,7 @@ std::string start(const CuHost* h)
     if (std::string why = plugins::start(h); !why.empty()) return why;
     if (!startTimer()) return "Windows gave no timer";
     H = h;
+    startMeters(h);
     startProject(h);
     // Without these the mod still reads and sets plug-ins; what needs them says why it cannot.
     startArrange(h);
@@ -111,7 +115,7 @@ std::string start(const CuHost* h)
     startCommands(h);
     startRows();
     startPointing(h);
-    for (const std::string& missing : { arrangeMissing(), arrangeMissing().empty() ? audioMissing() : std::string(), arrangeMissing().empty() ? expressionMissing() : std::string(), arrangeMissing().empty() ? patternsMissing() : std::string(), mixerMissing(), chainMissing(), songMissing(), mixdownMissing(), arrangeMissing().empty() ? samplerMissing() : std::string(), globalMissing(), automationMissing(), changesMissing(), commandsMissing() })
+    for (const std::string& missing : { arrangeMissing(), arrangeMissing().empty() ? audioMissing() : std::string(), arrangeMissing().empty() ? expressionMissing() : std::string(), arrangeMissing().empty() ? patternsMissing() : std::string(), mixerMissing(), chainMissing(), metersMissing(), songMissing(), mixdownMissing(), arrangeMissing().empty() ? samplerMissing() : std::string(), globalMissing(), automationMissing(), changesMissing(), commandsMissing() })
         if (!missing.empty()) log(missing);
     newSession();
     startSharing();
@@ -123,6 +127,11 @@ std::string start(const CuHost* h)
 
 uint32_t session() { return g_session; }
 const CuHost* table() { return H; }
+
+void setTabLight(const char* id, int light)
+{
+    if (const auto* api = cuGetTabLightApi(H)) api->set(H, id, light);
+}
 
 void onProjectChanged(void (*fn)()) { g_projectChanged = fn; }
 void onShowPanel(void (*fn)()) { g_showPanel = fn; }
@@ -137,7 +146,6 @@ void stop()
     g_showPanel = nullptr;
     onModeChanged(nullptr);
     onMarksWanted(nullptr);
-    onWatchChanged(nullptr);
     g_trackIds.newSession(0);
     g_pluginIds.newSession(0);
     g_partIds.newSession(0);
@@ -145,6 +153,7 @@ void stop()
     stopExpression();
     stopPatterns();
     stopSampler();
+    stopMeters();
     A = nullptr;
     G = nullptr;
 }
